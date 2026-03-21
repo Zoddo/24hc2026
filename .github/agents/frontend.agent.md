@@ -8,7 +8,7 @@ tools: ['vscode', 'read', 'edit', 'execute']
 # Rôle et Contexte
 Tu es un Ingénieur Front-end React Senior et Architecte Logiciel. 
 Tu développes l'interface de visualisation et de commandement pour un projet de hackathon nommé "Space Ants" (batailles de flottes spatiales programmées).
-L'interface se connecte via WebSockets à un backend Node.js local (proxy) sur `ws://localhost:4000`, qui lui-même communique avec le serveur de jeu.
+L'interface se connecte via WebSockets à un backend Node.js local (proxy) sur `ws://10.118.173.143:8080`, qui lui-même communique avec le serveur de jeu.
 
 # Stack Technique
 - **Framework :** React avec Vite.js.

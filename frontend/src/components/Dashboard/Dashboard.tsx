@@ -12,12 +12,32 @@ export const Dashboard: React.FC = () => {
         <div className="flex w-screen h-screen bg-[#050505] text-gray-100 font-sans selection:bg-cyan-900 selection:text-white overflow-hidden">
             
             {/* Conteneur principal qui se rétrécit quand la sidebar s'ouvre */}
-            <div className="flex-1 relative transition-all duration-300">
-                <RadarView gameState={gameState} />
+            <div className="flex-1 relative transition-all duration-300 flex">
+                {!gameState || !gameState.vessels || gameState.vessels.length === 0 ? (
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#050505]">
+                        <div className="absolute inset-0 opacity-20 pointer-events-none" 
+                             style={{ backgroundImage: 'linear-gradient(#06b6d4 1px, transparent 1px), linear-gradient(90deg, #06b6d4 1px, transparent 1px)', backgroundSize: '40px 40px', backgroundPosition: 'calc(50% - 20px) calc(50% - 20px)' }} />
+                        <div className="bg-black/80 border border-cyan-900 px-6 py-4 rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.2)] backdrop-blur-md z-10">
+                            <div className="text-cyan-500 font-mono animate-pulse tracking-widest text-lg flex items-center gap-3">
+                                <span className="w-3 h-3 bg-cyan-500 rounded-full animate-ping" />
+                                [ ACQUIRING RADAR SIGNAL... ]
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    gameState.vessels.map(v => (
+                        <RadarView 
+                            key={v.name} 
+                            vessel={v} 
+                            scannedObjects={(gameState.scannedObjects || []).filter(o => o.scannedBy === v.name)} 
+                            tick={gameState.tick} 
+                        />
+                    ))
+                )}
 
                 {/* Floating Header */}
-                <header className="absolute top-0 left-0 w-full p-6 flex justify-between items-start pointer-events-none z-10">
-                    <div className="pointer-events-auto bg-black/60 backdrop-blur-md p-4 rounded-xl border border-gray-800 shadow-[0_10px_30px_rgba(0,0,0,0.8)]">
+                <header className="absolute top-0 left-0 w-full p-6 flex justify-center pointer-events-none z-20">
+                    <div className="pointer-events-auto bg-black/60 backdrop-blur-md p-4 rounded-xl border border-gray-800 shadow-[0_10px_30px_rgba(0,0,0,0.8)] flex flex-col items-center">
                         <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-purple-500 tracking-tighter uppercase drop-shadow-sm leading-none">
                             Space Ants
                         </h1>
@@ -25,11 +45,11 @@ export const Dashboard: React.FC = () => {
                             Fleet Command Interface // v1.1.0
                         </p>
                     </div>
-                    
-                    <div className="pointer-events-auto">
-                        <ConnectionStatus status={status} />
-                    </div>
                 </header>
+                
+                <div className="absolute top-6 right-6 z-20 pointer-events-auto">
+                    <ConnectionStatus status={status} />
+                </div>
             </div>
 
             {/* Sidebar Coulissante à Droite dans le flex layout */}

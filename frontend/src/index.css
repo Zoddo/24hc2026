@@ -9,6 +9,19 @@
   }
 }
 
+@layer utilities {
+  .animate-scan-fade {
+    animation: scanFade 6s ease-out forwards;
+  }
+}
+
+@keyframes scanFade {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1.5); }
+  5% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  60% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+}
+
 /* Scrollbar styling for command panel */
 ::-webkit-scrollbar {
   width: 8px;

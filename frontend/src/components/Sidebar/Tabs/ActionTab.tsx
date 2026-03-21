@@ -31,34 +31,50 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand }) => {
             </h2>
             
             <div className="flex-1 overflow-y-auto space-y-3 mb-4 pr-2">
-                {!gameState || gameState.vessels.length === 0 ? (
+                {!gameState || !gameState.vessels || gameState.vessels.length === 0 ? (
                     <div className="text-gray-500 text-sm font-mono italic p-3 bg-black/40 rounded border border-gray-800">
                         No vessels detected.
                     </div>
                 ) : (
                     gameState.vessels.map(v => (
-                        <div key={v.id} className="bg-black/60 border border-cyan-900/40 rounded-lg p-3 flex flex-col gap-2 hover:border-cyan-500/60 transition-colors">
+                        <div key={v.name} className={`bg-black/60 border rounded-lg p-3 flex flex-col gap-2 transition-colors ${v.inBattle ? 'border-red-900/40 hover:border-red-500/60 shadow-[inset_0_0_10px_rgba(239,68,68,0.1)]' : 'border-cyan-900/40 hover:border-cyan-500/60'}`}>
                             <div className="flex justify-between items-center border-b border-gray-800 pb-2">
-                                <span className="text-cyan-300 font-bold text-sm tracking-wider">{v.id}</span>
-                                <span className="text-[10px] uppercase text-gray-400 bg-gray-900 border border-gray-700 px-2 py-0.5 rounded">{v.type}</span>
+                                <span className="text-cyan-300 font-bold text-sm tracking-wider flex items-center gap-2">
+                                    {v.name}
+                                    {v.inBattle && <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" title="In Battle!" />}
+                                </span>
+                                {v.type && <span className="text-[10px] uppercase text-gray-400 bg-gray-900 border border-gray-700 px-2 py-0.5 rounded">{v.type}</span>}
                             </div>
-                            <div className="grid grid-cols-2 gap-y-2 gap-x-1 text-xs font-mono text-gray-400 mt-1">
-                                <div className="flex items-center gap-1">
-                                    <span className="text-gray-600">HP:</span> 
-                                    <div className="flex-1 bg-gray-800 h-2 rounded overflow-hidden">
-                                        <div className="bg-green-500 h-full" style={{ width: `${Math.min(100, (v.health / 100) * 100)}%` }} />
-                                    </div>
-                                    <span className="text-green-400 w-6 text-right">{v.health}</span>
+                            
+                            {/* Statistiques H.A.S.R */}
+                            <div className="grid grid-cols-4 gap-1 mt-1">
+                                <div className="flex flex-col items-center bg-gray-900/50 rounded py-1 border border-gray-800/80">
+                                    <span className="text-[8px] text-green-500 font-bold">HP</span>
+                                    <span className="text-white text-xs">{v.stats?.[0] ?? v.hp}</span>
                                 </div>
+                                <div className="flex flex-col items-center bg-gray-900/50 rounded py-1 border border-gray-800/80">
+                                    <span className="text-[8px] text-red-500 font-bold">ATK</span>
+                                    <span className="text-white text-xs">{v.stats?.[1] ?? 0}</span>
+                                </div>
+                                <div className="flex flex-col items-center bg-gray-900/50 rounded py-1 border border-gray-800/80">
+                                    <span className="text-[8px] text-yellow-500 font-bold">SPD</span>
+                                    <span className="text-white text-xs">{v.stats?.[2] ?? 0}</span>
+                                </div>
+                                <div className="flex flex-col items-center bg-gray-900/50 rounded py-1 border border-gray-800/80">
+                                    <span className="text-[8px] text-blue-500 font-bold">RAD</span>
+                                    <span className="text-white text-xs">{v.stats?.[3] ?? 0}</span>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-y-2 gap-x-1 text-xs font-mono text-gray-400 mt-2">
                                 <div className="flex items-center gap-1">
                                     <span className="text-gray-600">NRG:</span> 
                                     <div className="flex-1 bg-gray-800 h-2 rounded overflow-hidden">
-                                        <div className="bg-yellow-500 h-full" style={{ width: `${v.energy ?? 100}%` }} />
+                                        <div className="bg-cyan-500 h-full" style={{ width: `${v.energy ?? 100}%` }} />
                                     </div>
-                                    <span className="text-yellow-400 w-6 text-right">{v.energy ?? 100}</span>
+                                    <span className="text-cyan-400 w-6 text-right">{v.energy ?? 100}</span>
                                 </div>
                                 <div><span className="text-gray-600">DIR:</span> <span className="text-white">{v.heading ?? 0}°</span></div>
-                                <div><span className="text-gray-600">POS:</span> [{Math.round(v.position.x)}, {Math.round(v.position.y)}]</div>
                             </div>
                             <div className="flex gap-2 mt-2">
                                 <button className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
