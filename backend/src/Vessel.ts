@@ -2,9 +2,11 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 
+export type Position = [number, number];
+
 export type RadarResult = {
     what: string;
-    position: [number, number, number, number];
+    position: Position;
 }
 
 const Move_Lut = [15, 30, 60, 90, 120, 150, 180, 210, 255, 300];
@@ -33,6 +35,7 @@ export default class Vessel {
 
     #energyInterval: NodeJS.Timeout;
     #scanInterval?: NodeJS.Timeout;
+    #resourceChargeInterval?: NodeJS.Timeout;
 
     constructor(
         public readonly id: number,
@@ -55,17 +58,19 @@ export default class Vessel {
 
         this.radar = this.radar_new = [];
 
-        this.#energyInterval = setInterval(() => {
-            const newEnergy = Math.min(this.energy + 4, 100);
-            if (newEnergy !== this.energy) {
-                this.energy = newEnergy;
-                this.sendEnergyUpdate();
-            }
-        }, 1000);
+        this.#energyInterval = setInterval(() => this.addEnergy(4), 1000);
 
         this.ws.on('stats', this.onStats.bind(this));
         this.ws.on('start_battle', this.onStartBattle.bind(this));
         this.ws.on('active_scan', (data) => this.radar_new.push(data.results));
+        this.ws.on('passive_scan', (data) => {
+            if (data.what === 'move' && this.token.startsWith(data.vessel)) {
+                this.onSelfMove(data.movement);
+            }
+        });
+        this.ws.on('resource_depleted', () => {
+            if (this.#resourceChargeInterval) clearTimeout(this.#resourceChargeInterval);
+        });
         this.ws.on('low_energy', () => {
             this.energy = 0;
             this.sendEnergyUpdate();
@@ -106,6 +111,37 @@ export default class Vessel {
         if (this.#scanInterval) clearInterval(this.#scanInterval);
         this.scanRadar();
         this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
+    }
+
+    private onSelfMove(movement: Position) {
+        const objects = this.radar.filter(o => o.position.join() === movement.join());
+        // If we go on a resource, add 20 energy per second
+        if (objects.find(o => o.what === 'resource')) {
+            this.addEnergy(20);
+            this.#resourceChargeInterval = setTimeout(() => this.addEnergy(20), 1000);
+        }
+
+        // Update radar position of self vessel on move, to reduce radar scan delay effect
+        this.radar = this.radar.map(r => {
+            if (r.what === 'self') {
+                return {
+                    what: r.what,
+                    position: [
+                        r.position[0] + movement[0],
+                        r.position[1] + movement[1],
+                    ] as Position,
+                };
+            }
+            return r;
+        });
+    }
+
+    private addEnergy(amount: number) {
+        const newEnergy = Math.min(this.energy + amount, 100);
+        if (newEnergy !== this.energy) {
+            this.energy = newEnergy;
+            this.sendEnergyUpdate();
+        }
     }
 
     private consumeEnergy(amount: number) {
