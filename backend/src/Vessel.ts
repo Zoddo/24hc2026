@@ -62,7 +62,7 @@ export default class Vessel {
 
         this.ws.on('stats', this.onStats.bind(this));
         this.ws.on('start_battle', this.onStartBattle.bind(this));
-        this.ws.on('active_scan', (data) => this.radar_new.push(data.results));
+        this.ws.on('active_scan', (data) => this.radar_new.push(data));
         this.ws.on('passive_scan', (data) => {
             if (data.what === 'move' && this.token.startsWith(data.vessel)) {
                 this.onSelfMove(data.movement);
@@ -123,16 +123,13 @@ export default class Vessel {
 
         // Update radar position of self vessel on move, to reduce radar scan delay effect
         this.radar = this.radar.map(r => {
-            if (r.what === 'self') {
-                return {
-                    what: r.what,
-                    position: [
-                        r.position[0] + movement[0],
-                        r.position[1] + movement[1],
-                    ] as Position,
-                };
-            }
-            return r;
+            return {
+                what: r.what,
+                position: [
+                    r.position[0] + movement[0],
+                    r.position[1] + movement[1],
+                ] as Position,
+            };
         });
     }
 
