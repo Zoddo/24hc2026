@@ -11,7 +11,7 @@ interface Props {
 
 export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => {
     return (
-        <div className="relative flex-1 bg-[#050505] overflow-hidden border-r border-cyan-900/30 last:border-r-0 h-full">
+        <div className="relative w-full h-full bg-[#050505] overflow-hidden border-cyan-900/30">
             {/* Grid Background torique (toujours visible) centré sur 50% 50% */}
             <div className="absolute inset-0 opacity-20 pointer-events-none" 
                  style={{
@@ -24,9 +24,23 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => 
             {/* Toric Wrap Indicator */}
             <div className="absolute inset-0 shadow-[inset_0_0_150px_rgba(6,182,212,0.1)] pointer-events-none" />
 
-            {/* Label Radar pour différencier */}
-            <div className="absolute top-4 left-4 z-10 bg-black/60 px-3 py-1 rounded border border-cyan-800/50 text-cyan-400 font-mono text-xs">
-                RADAR LINK: <span className="text-white font-bold">{vessel.name}</span>
+            {/* Label Radar pour différencier et afficher l'énergie */}
+            <div className="absolute top-4 left-4 z-10 bg-black/60 p-3 rounded border border-cyan-800/50 flex flex-col gap-2 backdrop-blur-md">
+                <div className="text-cyan-400 font-mono text-xs">
+                    RADAR LINK: <span className="text-white font-bold">{vessel.name}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-gray-500 font-mono">NRG:</span>
+                    <div className="w-24 bg-gray-800 h-2 rounded overflow-hidden">
+                        <div 
+                            className="bg-cyan-500 h-full transition-all duration-300" 
+                            style={{ width: `${vessel.energy ?? 100}%` }} 
+                        />
+                    </div>
+                    <span className="text-[10px] text-cyan-400 font-mono font-bold w-6 text-right">
+                        {vessel.energy ?? 100}
+                    </span>
+                </div>
             </div>
 
             {/* Radar Content : Affichage pur des vaisseaux */}

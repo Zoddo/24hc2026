@@ -8,6 +8,7 @@ export interface ScannedObject {
     what: 'vessel' | 'asteroid' | 'mine' | 'torpedo' | 'resource' | string;
     position: Position; // [dx, dy] relatif au vaisseau
     timestamp: number;  // Heure d'apparition pour gérer le fade-out
+    scanInterval: number; // Temps de visibilité avant fade-out en ms
 }
 
 export interface Vessel {
@@ -22,6 +23,7 @@ export interface Vessel {
     heading?: number;
     type?: VesselType;
     owner?: string;
+    scanInterval?: number; // L'intervalle de scan en ms (donné dans hello)
 }
 
 export interface GameState {

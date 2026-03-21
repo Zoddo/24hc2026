@@ -8,13 +8,23 @@ export const Dashboard: React.FC = () => {
     // La logique WebSocket est séparée de l'UI grâce à ce hook
     const { status, gameState, sendCommand } = useGameWebSocket();
 
+    // Détermine le format de la grille en fonction du nombre de vaisseaux (1 à 6)
+    const getGridClass = (count: number) => {
+        if (count === 1) return 'grid-cols-1 grid-rows-1';
+        if (count === 2) return 'grid-cols-2 grid-rows-1';
+        if (count <= 4) return 'grid-cols-2 grid-rows-2';
+        return 'grid-cols-3 grid-rows-2'; // 5 ou 6 vaisseaux
+    };
+
+    const vesselCount = gameState?.vessels?.length || 0;
+
     return (
         <div className="flex w-screen h-screen bg-[#050505] text-gray-100 font-sans selection:bg-cyan-900 selection:text-white overflow-hidden">
             
             {/* Conteneur principal qui se rétrécit quand la sidebar s'ouvre */}
-            <div className="flex-1 relative transition-all duration-300 flex">
-                {!gameState || !gameState.vessels || gameState.vessels.length === 0 ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-[#050505]">
+            <div className={`flex-1 relative transition-all duration-300 ${vesselCount > 0 ? 'grid gap-1 bg-cyan-900/20 ' + getGridClass(vesselCount) : 'flex'}`}>
+                {!gameState || vesselCount === 0 ? (
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#050505] w-full h-full">
                         <div className="absolute inset-0 opacity-20 pointer-events-none" 
                              style={{ backgroundImage: 'linear-gradient(#06b6d4 1px, transparent 1px), linear-gradient(90deg, #06b6d4 1px, transparent 1px)', backgroundSize: '40px 40px', backgroundPosition: 'calc(50% - 20px) calc(50% - 20px)' }} />
                         <div className="bg-black/80 border border-cyan-900 px-6 py-4 rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.2)] backdrop-blur-md z-10">

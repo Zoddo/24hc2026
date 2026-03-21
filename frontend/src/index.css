@@ -11,7 +11,10 @@
 
 @layer utilities {
   .animate-scan-fade {
-    animation: scanFade 6s ease-out forwards;
+    /* L'animation d'opacité (gérée en inline css pour que sa durée corresponde au scanInterval) */
+    animation-name: scanFade;
+    animation-timing-function: ease-out;
+    animation-fill-mode: forwards;
   }
 }
 
