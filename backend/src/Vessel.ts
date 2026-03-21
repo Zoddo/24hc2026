@@ -9,6 +9,7 @@ const Cost = {
     fire_iem: 30,
     fire_laser: 50,
     scan_radar: 5,
+    broadcast: 40,
 };
 
 export default class Vessel {
