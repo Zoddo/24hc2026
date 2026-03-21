@@ -200,14 +200,13 @@ const ScannedItemComponent: React.FC<Props> = ({ obj, onSelectTarget }) => {
                     onSelectTarget();
                 }
             }}
-            className={`absolute flex items-center justify-center border-2 ${obj.what === 'mine' ? 'animate-mine-armed' : obj.what === 'explosion' ? 'animate-explosion' : 'animate-scan-fade'} ${getStyle()} ${['vessel', 'asteroid', 'resource'].includes(obj.what) ? 'cursor-pointer hover:shadow-[0_0_20px_rgba(0,255,0,0.6)]' : ''}`}
+            className={`absolute flex items-center justify-center border-2 ${obj.what === 'mine' ? 'animate-mine-armed' : obj.what === 'explosion' ? 'animate-explosion' : ''} ${getStyle()} ${['vessel', 'asteroid', 'resource'].includes(obj.what) ? 'cursor-pointer hover:shadow-[0_0_20px_rgba(0,255,0,0.6)]' : ''}`}
             style={{ 
                 left, 
                 top,
                 width: `${CELL_SIZE - 6}px`,
                 height: `${CELL_SIZE - 6}px`,
                 borderRadius: obj.what === 'asteroid' ? '50%' : '6px',
-                animationDuration: `${obj.scanInterval}ms`, // Dynamiquement appliqué basé sur le hello payload
                 transform: 'translate(-50%, -50%)',
                 transition: 'box-shadow 0.2s ease'
             }}
