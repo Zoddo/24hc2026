@@ -66,66 +66,127 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
 
     if (obj.what === 'laser') {
         const angle = getAttackAngle();
+        // Distance du laser = sqrt(dx² + dy²)
+        const distance = Math.sqrt(dx * dx + dy * dy) * CELL_SIZE;
         return (
             <div 
                 key={obj.timestamp}
-                className="absolute z-10 bg-red-500 shadow-[0_0_20px_#ef4444] pointer-events-none animate-weapon-fade"
+                className="absolute z-10 pointer-events-none"
                 style={{
-                    left,
-                    top,
-                    width: '1000px', // long beam
-                    height: '4px',
-                    transformOrigin: '0% 50%',
-                    transform: `translateY(-50%) rotate(${angle}deg)`,
-                    animationDuration: `${obj.scanInterval}ms`
+                    left: '50%',
+                    top: '50%',
+                    transform: `translate(-50%, -50%) rotate(${angle}deg)`,
                 }}
-            />
+            >
+                <div 
+                    className="bg-red-500 shadow-[0_0_20px_#ef4444] origin-left animate-weapon-fade"
+                    style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: '50%',
+                        width: `${distance}px`,
+                        height: '4px',
+                        transform: 'translateY(-50%)',
+                        animationDuration: `${obj.scanInterval}ms`
+                    }}
+                />
+            </div>
         );
     }
 
     if (obj.what === 'iem') {
+        // IEM : trait partant du vaisseau, explosion à la cible
+        const distance = Math.sqrt(dx * dx + dy * dy) * CELL_SIZE;
+        const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+        const explosionSize = Math.max(400, distance * 1.5);
+        
         return (
-            <div 
-                key={obj.timestamp}
-                className="absolute z-10 rounded-full border-cyan-400 shadow-[0_0_50px_#06b6d4] pointer-events-none animate-shockwave"
-                style={{
-                    left,
-                    top,
-                    width: '400px',
-                    height: '400px',
-                    transform: 'translate(-50%, -50%)',
-                    animationDuration: `${obj.scanInterval}ms`
-                }}
-            />
+            <>
+                {/* Trait d'événement IEM du vaisseau à la cible */}
+                <div 
+                    key={`${obj.timestamp}-trail`}
+                    className="absolute z-10 pointer-events-none animate-weapon-fade"
+                    style={{
+                        left: '50%',
+                        top: '50%',
+                        width: `${distance}px`,
+                        height: '2px',
+                        backgroundColor: '#06b6d4',
+                        boxShadow: '0 0 20px #06b6d4',
+                        transform: `translate(-50%, -50%) rotate(${angle}deg)`,
+                        transformOrigin: 'left center',
+                        animationDuration: `${obj.scanInterval * 0.6}ms`
+                    }}
+                />
+                {/* Explosion à la position cible */}
+                <div 
+                    key={`${obj.timestamp}-boom`}
+                    className="absolute z-10 rounded-full border-cyan-400 shadow-[0_0_50px_#06b6d4] pointer-events-none animate-shockwave"
+                    style={{
+                        left: `calc(50% + ${dx * CELL_SIZE}px)`,
+                        top: `calc(50% + ${dy * CELL_SIZE}px)`,
+                        width: `${explosionSize}px`,
+                        height: `${explosionSize}px`,
+                        transform: 'translate(-50%, -50%)',
+                        animationDuration: `${obj.scanInterval}ms`,
+                        animationDelay: `${obj.scanInterval * 0.5}ms`
+                    }}
+                />
+            </>
         );
     }
 
     if (obj.what === 'missile') {
         const angle = getAttackAngle();
-        // Calculate flight distance for visual
-        const dist = 600; // arbitrary flight distance
+        const distance = Math.sqrt(dx * dx + dy * dy) * CELL_SIZE;
         return (
-            <div 
-                key={obj.timestamp}
-                className="absolute z-20 pointer-events-none animate-missile-fly"
-                style={{
-                    left,
-                    top,
-                    transformOrigin: '0 0',
-                    transform: `rotate(${angle}deg)`,
-                    animationDuration: `${obj.scanInterval}ms`,
-                    '--missile-dist': `${dist}px`
-                } as React.CSSProperties}
-            >
+            <>
+                {/* Missile en vol */}
                 <div 
-                    className="bg-orange-600 border border-red-500 shadow-[0_0_15px_#f97316] rounded-[4px_12px_12px_4px]"
+                    key={`${obj.timestamp}-missile`}
+                    className="absolute z-20 pointer-events-none"
                     style={{
-                        width: '30px', 
-                        height: '10px',
-                        transform: 'translateY(-50%)'
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate(-50%, -50%) rotate(${angle}deg)`,
+                    }}
+                >
+                    <div 
+                        className="animate-missile-fly"
+                        style={{
+                            animationDuration: `${obj.scanInterval}ms`,
+                            '--missile-dist': `${distance}px`
+                        } as React.CSSProperties}
+                    >
+                        <div 
+                            className="bg-orange-600 border border-red-500 shadow-[0_0_15px_#f97316] rounded-[4px_12px_12px_4px]"
+                            style={{
+                                width: '30px', 
+                                height: '10px',
+                                transform: 'translateY(-50%)'
+                            }}
+                        />
+                    </div>
+                </div>
+                
+                {/* Explosion d'impact à la position cible */}
+                <div 
+                    key={`${obj.timestamp}-explosion`}
+                    className="absolute z-20 pointer-events-none animate-missile-explosion"
+                    style={{
+                        left: `calc(50% + ${dx * CELL_SIZE}px)`,
+                        top: `calc(50% + ${dy * CELL_SIZE}px)`,
+                        transform: 'translate(-50%, -50%)',
+                        width: '80px',
+                        height: '80px',
+                        borderRadius: '50%',
+                        backgroundColor: 'rgba(255, 107, 53, 0.8)',
+                        boxShadow: '0 0 30px #f97316',
+                        animationDuration: `${obj.scanInterval * 0.3}ms`,
+                        animationDelay: `${obj.scanInterval * 0.9}ms`
                     }}
                 />
-            </div>
+            </>
         );
     }
 
