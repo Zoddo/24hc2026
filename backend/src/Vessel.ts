@@ -36,8 +36,9 @@ export default class Vessel {
                 key: this.key,
             }));
         });
-        this.ws.on('ws_close', () => {
+        this.ws.on('ws_close', (event) => {
             if (this.#scanInterval) clearInterval(this.#scanInterval);
+            if (event.code === 1000) this.dead(); // Normal closure, mark vessel as dead
         });
 
         this.#energyInterval = setInterval(() => {
@@ -50,6 +51,9 @@ export default class Vessel {
 
         this.ws.on('stats', this.onStats.bind(this));
         this.ws.on('start_battle', this.onStartBattle.bind(this));
+        this.ws.on('damage', (data) => {
+            if (data.hp <= 0) this.dead();
+        });
     }
 
     public get name() {
@@ -113,6 +117,17 @@ export default class Vessel {
     public scanRadar() {
         if (!this.inBattle) return; // Only scan radar during battle
         this.send({ type: 'scan_radar' });
+    }
+
+    private dead() {
+        log(`[vessel${this.id}] Vessel has been destroyed.`);
+        clearInterval(this.#energyInterval);
+        if (this.#scanInterval) clearInterval(this.#scanInterval);
+        this.hp = 0;
+        this.energy = 0;
+
+        this.ws.relaytoClients({ type: 'damage', hp: 0 }); // Fake damange event to update clients.
+        this.sendEnergyUpdate();
     }
 
     public shutdown() {

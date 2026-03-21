@@ -65,7 +65,7 @@ export default class WS extends EventEmitter {
         this.relaytoClients(data, 'send');
     }
 
-    private relaytoClients(data: any, type = 'recv'): void {
+    public relaytoClients(data: any, type = 'recv'): void {
         this.server.clients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
                 client.send(JSON.stringify({
@@ -80,10 +80,7 @@ export default class WS extends EventEmitter {
 
     public shutdown() {
         if (this._heartbeat) clearInterval(this._heartbeat);
-        this.ws.close();
-
-        this.ws.addEventListener('close', () => {
-            this.removeAllListeners();
-        }, { once: true });
+        this.removeAllListeners();
+        this.ws.close(4000);
     }
 }
