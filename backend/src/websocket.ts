@@ -34,7 +34,7 @@ export default class WS extends EventEmitter {
             if (this._heartbeat) clearInterval(this._heartbeat);
             this.emit('ws_close', event);
             this.relaytoClients({ code: event.code, reason: event.reason }, 'ws_close');
-            if (event.code === 1006) { // Abnormal closure, attempt to reconnect
+            if (event.code === 1006 || event.reason === 'Battle not started') { // Abnormal closure, attempt to reconnect
                 log(`[${this.name}] Attempting to reconnect...`);
                 this.reconnect();
             }

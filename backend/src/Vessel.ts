@@ -38,7 +38,7 @@ export default class Vessel {
         });
         this.ws.on('ws_close', (event) => {
             if (this.#scanInterval) clearInterval(this.#scanInterval);
-            if (event.code === 1000) this.dead(); // Normal closure, mark vessel as dead
+            if (['Invalid connect'].includes(event.reason)) this.dead(); // Normal closure, mark vessel as dead
         });
 
         this.#energyInterval = setInterval(() => {
