@@ -9,6 +9,14 @@ export type RadarResult = {
     position: Position;
 }
 
+/**
+ * Interface pour les champions IA autonomes
+ */
+export interface Champion {
+    start(): void;
+    shutdown(): void;
+}
+
 const Move_Lut = [15, 30, 60, 90, 120, 150, 180, 210, 255, 300];
 
 const Cost = {
@@ -29,6 +37,7 @@ export default class Vessel {
     public iemFrozen = false;
     public scanInterval = 10_000;
     public inBattle = false;
+    public ai?: Champion;
 
     public radar: RadarResult[];
     private radar_new: RadarResult[];
@@ -112,6 +121,12 @@ export default class Vessel {
         if (this.#scanInterval) clearInterval(this.#scanInterval);
         this.scanRadar();
         this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
+
+        // Démarrer l'IA attachée si elle existe
+        if (this.ai) {
+            log(`[vessel${this.id}] Starting attached AI...`);
+            this.ai.start();
+        }
     }
 
     private onSelfMove(movement: Position) {
@@ -214,6 +229,12 @@ export default class Vessel {
     public shutdown() {
         clearInterval(this.#energyInterval);
         if (this.#scanInterval) clearInterval(this.#scanInterval);
+        
+        // Arrêter l'IA attachée si elle existe
+        if (this.ai) {
+            this.ai.shutdown();
+        }
+        
         this.ws.shutdown();
     }
 }

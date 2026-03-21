@@ -7,6 +7,15 @@ import WS from './websocket.ts';
 import Vessel from './Vessel.ts';
 import log from './utils/log.ts';
 
+// Importer les champions disponibles
+let IronFortress: any = null;
+try {
+    const fortress = await import('./champions/IronFortress.ts');
+    IronFortress = fortress.default;
+} catch (e) {
+    log('IronFortress champion not available');
+}
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -44,11 +53,18 @@ server.on('connection', (socket) => {
 });
 
 if (state.vessels.length === 0) {
+    // Déterminer les stats du vaisseau selon le champion activé
+    let vesselStats = [7, 6, 4, 7]; // Stats par défaut
+    if (process.env.CHAMPION_AI === 'ironfortress' && IronFortress) {
+        vesselStats = [9, 5, 3, 8]; // Stats d'IronFortress
+        log('Using IronFortress stats: [9, 5, 3, 8]');
+    }
+
     wsMain.send(JSON.stringify({
         "type": "start",
         "team": process.env.TEAM_NAME || "FTP",
         "vessels": [
-            [7, 6, 4, 7],
+            vesselStats,
         ],
         "key": state.key,
     }));
@@ -66,6 +82,12 @@ if (state.vessels.length === 0) {
 
 for (const [index, token] of state.vessels.entries()) {
     vessels[index] = new Vessel(index + 1, state.key, token, server);
+    
+    // Attacher le champion IA si demandé via variable d'environnement
+    if (process.env.CHAMPION_AI === 'ironfortress' && index === 0 && IronFortress) {
+        log('Attaching IronFortress AI to vessel 1...');
+        vessels[index].ai = new IronFortress(vessels[index]);
+    }
 }
 
 process.on('SIGINT', shutdown);
