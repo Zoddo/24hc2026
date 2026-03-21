@@ -51,6 +51,10 @@ export default class Vessel {
 
         this.ws.on('stats', this.onStats.bind(this));
         this.ws.on('start_battle', this.onStartBattle.bind(this));
+        this.ws.on('low_energy', () => {
+            this.energy = 0;
+            this.sendEnergyUpdate();
+        })
         this.ws.on('damage', (data) => {
             if (data.hp <= 0) this.dead();
         });
