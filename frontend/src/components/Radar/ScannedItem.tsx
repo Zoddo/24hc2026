@@ -46,7 +46,8 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
                 top,
                 width: `${CELL_SIZE - 6}px`,
                 height: `${CELL_SIZE - 6}px`,
-                borderRadius: obj.what === 'asteroid' ? '50%' : '6px'
+                borderRadius: obj.what === 'asteroid' ? '50%' : '6px',
+                animationDuration: `${obj.scanInterval}ms` // Dynamiquement appliqué basé sur le hello payload
             }}
             title={`${obj.what.toUpperCase()} at [${dx}, ${dy}]`}
         >

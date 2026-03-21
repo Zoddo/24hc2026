@@ -3,26 +3,28 @@ import { Vessel as VesselType } from '../../types/game.types';
 
 interface Props {
     vessel: VesselType;
-    mapWidth: number;
-    mapHeight: number;
+    mapWidth?: number;
+    mapHeight?: number;
+    isCenter?: boolean;
 }
 
-export const Vessel: React.FC<Props> = ({ vessel }) => {
+export const Vessel: React.FC<Props> = ({ vessel, isCenter }) => {
     const CELL_SIZE = 40; // Correspond à la taille de la grille dans RadarView (40px 40px)
 
-    // Si pas de position, on les centre, mais on les décale très légèrement avec un hash de leur nom 
-    // pour qu'ils ne se superposent pas parfaitement au centre s'ils sont immobiles et sans coordonnées
-    const nameHash = vessel.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    
     // Position (gridX, gridY)
     let gridX = 0;
     let gridY = 0;
 
-    if (vessel.position && Array.isArray(vessel.position)) {
+    if (isCenter) {
+        // Le vaisseau principal est toujours parfaitement au centre de son radar (0, 0 relatif)
+        gridX = 0;
+        gridY = 0;
+    } else if (vessel.position && Array.isArray(vessel.position)) {
         gridX = vessel.position[0];
         gridY = vessel.position[1];
     } else {
-        // Offset artificiel si aucune position n'est connue
+        // Offset artificiel si aucune position n'est connue et ce n'est pas le centre
+        const nameHash = vessel.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
         gridX = (nameHash % 5) - 2; 
         gridY = ((nameHash * 2) % 5) - 2;
     }

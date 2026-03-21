@@ -59,23 +59,39 @@ export const useGameWebSocket = () => {
                             // ID unique par case et par type pour pouvoir l'écraser s'il est rafraîchi par un nouveau scan
                             const newObjId = `${data.name}-${scanData.what}-${scanData.position[0]}-${scanData.position[1]}`;
                             
+                            // On retrouve le vaisseau pour lire son scanInterval (ou fallback par défaut de 6s)
+                            const vessel = prev.vessels.find(v => v.name === data.name);
+                            const scanInterval = vessel?.scanInterval || 6000;
+
                             const newObj = {
                                 id: newObjId,
                                 scannedBy: data.name,
                                 what: scanData.what,
                                 position: scanData.position as [number, number],
-                                timestamp: now
+                                timestamp: now,
+                                scanInterval: scanInterval
                             };
 
-                            // On retire les vieux objets (ex: de plus de 6 secondes) pour nettoyer le DOM, 
+                            // On retire les vieux objets (dont le temps de scan est dépassé) pour nettoyer le DOM, 
                             // et l'objet à la même position s'il existe déjà pour le remplacer (remettre l'opacité à 1)
                             const filteredObjects = prev.scannedObjects.filter(o => 
-                                o.id !== newObjId && (now - o.timestamp < 6000)
+                                o.id !== newObjId && (now - o.timestamp < o.scanInterval)
                             );
                             
                             return {
                                 ...prev,
                                 scannedObjects: [...filteredObjects, newObj]
+                            };
+                        });
+                    } else if (data.type === 'energy_update' && data.name && typeof data.energy === 'number') {
+                        // Mise à jour de l'énergie d'un vaisseau
+                        setGameState(prev => {
+                            if (!prev) return prev;
+                            return {
+                                ...prev,
+                                vessels: prev.vessels.map(v => 
+                                    v.name === data.name ? { ...v, energy: data.energy } : v
+                                )
                             };
                         });
                     } else if (data.vessels) {
