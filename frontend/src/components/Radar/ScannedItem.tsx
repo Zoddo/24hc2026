@@ -6,7 +6,7 @@ interface Props {
     onSelectTarget?: () => void;
 }
 
-export const ScannedItem: React.FC<Props> = ({ obj, onSelectTarget }) => {
+const ScannedItemComponent: React.FC<Props> = ({ obj, onSelectTarget }) => {
     const CELL_SIZE = 40;
     
     // dx and dy (relatif au vaisseau, le vaisseau est à 0,0)
@@ -214,7 +214,7 @@ export const ScannedItem: React.FC<Props> = ({ obj, onSelectTarget }) => {
             title={`${obj.what.toUpperCase()} at [${dx}, ${dy}]`}
         >
             {/* Icône du vaisseau */}
-            <span className="text-[12px] font-bold opacity-90 select-none">
+            <span className="text-[7px] font-normal opacity-90 select-none">
                 {getIcon()}
             </span>
 
@@ -236,3 +236,5 @@ export const ScannedItem: React.FC<Props> = ({ obj, onSelectTarget }) => {
         </div>
     );
 };
+
+export const ScannedItem = React.memo(ScannedItemComponent);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useGameWebSocket } from '../../hooks/useGameWebSocket';
 import { ConnectionStatus } from './ConnectionStatus';
 import { RadarView } from '../Radar/RadarView';
@@ -21,6 +21,16 @@ export const Dashboard: React.FC = () => {
 
     const vesselCount = gameState?.vessels?.length || 0;
 
+    // Mémoriser les objets scannés filtrés pour éviter les re-rendus inutiles
+    const filteredScannedObjects = useMemo(() => {
+        if (!gameState?.vessels || !gameState?.scannedObjects) return {};
+        const result: Record<string, typeof gameState.scannedObjects> = {};
+        for (const vessel of gameState.vessels) {
+            result[vessel.name] = gameState.scannedObjects.filter(o => o.scannedBy === vessel.name);
+        }
+        return result;
+    }, [gameState?.vessels, gameState?.scannedObjects]);
+
     return (
         <div className="flex w-screen h-screen bg-[#050505] text-gray-100 font-sans selection:bg-cyan-900 selection:text-white overflow-hidden">
             
@@ -42,7 +52,7 @@ export const Dashboard: React.FC = () => {
                         <RadarView 
                             key={v.name} 
                             vessel={v} 
-                            scannedObjects={(gameState.scannedObjects || []).filter(o => o.scannedBy === v.name)} 
+                            scannedObjects={filteredScannedObjects[v.name] || []} 
                             tick={gameState.tick}
                             onSelectTarget={(x, y, type, vesselName) => setSelectedTarget({ x, y, type, vesselName })}
                         />

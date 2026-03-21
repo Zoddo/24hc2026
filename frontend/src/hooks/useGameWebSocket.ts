@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { GameState, ConnectionStatus, ScannedObject } from '../types/game.types';
 
 // const WS_URL = 'ws://10.118.173.143:8080/';
@@ -181,8 +181,8 @@ export const useGameWebSocket = () => {
                                 }
                             }
                             
-                            // On limite à 50 logs max
-                            if (newLogs.length > 50) newLogs = newLogs.slice(-50);
+                            // On limite à 30 logs max pour optimiser la performance
+                            if (newLogs.length > 30) newLogs = newLogs.slice(-30);
 
                             return {
                                 ...currentState,
@@ -210,29 +210,116 @@ export const useGameWebSocket = () => {
                                 }]
                             };
                         });
-                    } else if (data.type === 'damage' && data.name && typeof data.hp === 'number') {
-                        // Gestion des degats - destruction si hp: 0
+                    } else if (
+                        (
+                            data.type === 'damage' ||
+                            data.type === 'dammage' ||
+                            (
+                                data.type === 'recv' &&
+                                (data.stype === 'damage' || data.stype === 'dammage')
+                            )
+                        )
+                    ) {
+                        // Gestion des degats relayes: supporte `damage` et `dammage`
+                        const payload = (data.type === 'recv' && data.data) ? data.data : data;
+                        const explicitHp = typeof payload?.hp === 'number'
+                            ? payload.hp
+                            : (typeof data.hp === 'number' ? data.hp : undefined);
+                        const damageAmount = typeof payload?.damage === 'number'
+                            ? payload.damage
+                            : typeof payload?.dammage === 'number'
+                                ? payload.dammage
+                                : typeof payload?.amount === 'number'
+                                    ? payload.amount
+                                    : (typeof data.damage === 'number' ? data.damage : undefined);
+
+                        if (explicitHp === undefined && damageAmount === undefined) {
+                            return;
+                        }
+                        
+                        // Si pas de name, appliquer à TOUS les vaisseaux (damage global/broadcast)
+                        const targetName = data.name;
+
                         setGameState(prev => {
-                            if (!prev) return prev;
+                            let currentState = prev;
+                            if (!currentState) {
+                                currentState = {
+                                    vessels: [],
+                                    scannedObjects: [],
+                                    logs: [],
+                                    mapWidth: 1000,
+                                    mapHeight: 1000,
+                                    tick: 0
+                                };
+                            }
+
+                            // Si targetName existe et le vaisseau n'existe pas, le créer
+                            if (targetName && !currentState.vessels.find(v => v.name === targetName)) {
+                                currentState = {
+                                    ...currentState,
+                                    vessels: [
+                                        ...currentState.vessels,
+                                        { name: targetName, hp: 100, inBattle: false, stats: [0, 0, 0, 0] }
+                                    ]
+                                };
+                            }
+
                             const now = Date.now();
-                            const isDestroyed = data.hp <= 0;
-                            return {
-                                ...prev,
-                                vessels: prev.vessels.map(v => 
-                                    v.name === data.name 
-                                        ? { 
-                                            ...v, 
-                                            hp: data.hp,
-                                            ...(isDestroyed && { destroyed: { reason: 'Vessel destroyed (hp: 0)', timestamp: now } })
-                                        }
-                                        : v
-                                ),
-                                logs: [...(prev.logs || []), {
-                                    id: `${data.name}-damage-${now}`,
+                            // Si targetName existe, appliquer à ce vaisseau spécifique
+                            // Sinon, appliquer à TOUS les vaisseaux
+                            const updatedVessels = currentState.vessels.map(v => {
+                                if (targetName && v.name !== targetName) return v;
+
+                                const nextHp = explicitHp !== undefined
+                                    ? explicitHp
+                                    : Math.max(0, v.hp - (damageAmount ?? 0));
+                                const isDestroyed = nextHp <= 0;
+
+                                return {
+                                    ...v,
+                                    hp: nextHp,
+                                    ...(isDestroyed
+                                        ? { destroyed: { reason: 'Vessel destroyed (hp: 0)', timestamp: now } }
+                                        : {})
+                                };
+                            });
+
+                            // Logs pour chaque vaisseau affecté
+                            let newLogs = [...(currentState.logs || [])];
+                            
+                            if (targetName) {
+                                // Damage spécifique à un vaisseau
+                                const vesselHp = updatedVessels.find(v => v.name === targetName)?.hp ?? 0;
+                                const isDestroyed = vesselHp <= 0;
+                                const detail = explicitHp !== undefined
+                                    ? `HP: ${vesselHp}`
+                                    : `-${damageAmount} HP => ${vesselHp}`;
+                                newLogs.push({
+                                    id: `${targetName}-damage-${now}`,
                                     timestamp: now,
-                                    text: `[${data.name}] 💥 DAMAGE! HP: ${data.hp}${isDestroyed ? ' - VESSEL DESTROYED!' : ''}`,
+                                    text: `[${targetName}] 💥 DAMAGE! ${detail}${isDestroyed ? ' - VESSEL DESTROYED!' : ''}`,
                                     type: isDestroyed ? 'error' : 'warning'
-                                }]
+                                });
+                            } else {
+                                // Damage global à tous les vaisseaux affectés
+                                updatedVessels.forEach(v => {
+                                    const isDestroyed = v.hp <= 0;
+                                    const detail = explicitHp !== undefined
+                                        ? `HP: ${v.hp}`
+                                        : `-${damageAmount} HP => ${v.hp}`;
+                                    newLogs.push({
+                                        id: `${v.name}-damage-${now}`,
+                                        timestamp: now,
+                                        text: `[${v.name}] 💥 DAMAGE! ${detail}${isDestroyed ? ' - VESSEL DESTROYED!' : ''}`,
+                                        type: isDestroyed ? 'error' : 'warning'
+                                    });
+                                });
+                            }
+
+                            return {
+                                ...currentState,
+                                vessels: updatedVessels,
+                                logs: newLogs.length > 30 ? newLogs.slice(-30) : newLogs
                             };
                         });
                     } else if (data.type === 'ws_close' && data.name) {
