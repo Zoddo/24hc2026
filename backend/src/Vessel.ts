@@ -115,10 +115,16 @@ export default class Vessel {
     }
 
     private onSelfMove(movement: Position) {
+        // Stop previous resource charging
+        for (const interval of this.#resourceChargeInterval) {
+            clearInterval(interval);
+        }
+        this.#resourceChargeInterval = [];
+
+        // Check if we are moving onto an object
         const objects = this.radar.filter(o => o.position.join() === movement.join());
         // If we go on a resource, add 20 energy per second
-        if (objects.find(o => o.what === 'resource')) {
-            this.addEnergy(20);
+        for (const _ of objects.filter(o => o.what === 'resource')) {
             this.#resourceChargeInterval.push(setInterval(() => this.addEnergy(20), 1000));
         }
 
