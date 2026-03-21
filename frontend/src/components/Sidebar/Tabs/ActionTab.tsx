@@ -8,6 +8,8 @@ interface Props {
 
 export const ActionTab: React.FC<Props> = ({ gameState, sendCommand }) => {
     const [commandStr, setCommandStr] = useState('');
+    // Stocke les vecteurs [dx, dy] pour chaque vaisseau
+    const [moveVectors, setMoveVectors] = useState<Record<string, [number, number]>>({});
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
@@ -21,6 +23,26 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand }) => {
         } catch (err) {
             console.error("Format JSON invalide");
         }
+    };
+
+    const handleMoveChange = (vesselName: string, index: 0 | 1, value: number) => {
+        setMoveVectors(prev => {
+            const current = prev[vesselName] || [0, 0];
+            const newVec: [number, number] = [...current] as [number, number];
+            newVec[index] = isNaN(value) ? 0 : value;
+            return { ...prev, [vesselName]: newVec };
+        });
+    };
+
+    const handleSendMove = (vesselName: string) => {
+        const vec = moveVectors[vesselName] || [0, 0];
+        sendCommand({
+            name: vesselName,
+            data: {
+                type: "move",
+                direction: vec
+            }
+        });
     };
 
     return (
@@ -76,13 +98,41 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand }) => {
                                 </div>
                                 <div><span className="text-gray-600">DIR:</span> <span className="text-white">{v.heading ?? 0}°</span></div>
                             </div>
-                            <div className="flex gap-2 mt-2">
-                                <button className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
-                                    Move
-                                </button>
-                                <button className="flex-1 bg-red-950/40 hover:bg-red-900/80 text-red-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-red-800/50 hover:border-red-500">
-                                    Attack
-                                </button>
+                            <div className="flex flex-col gap-2 mt-2 border-t border-gray-800/50 pt-3">
+                                {/* Panneau de Déplacement */}
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-gray-500 font-mono w-10">MOVE:</span>
+                                    <div className="flex gap-1">
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[0] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 0, parseInt(e.target.value))}
+                                            placeholder="dx"
+                                            title="dx (axe X)"
+                                            className="w-14 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                        />
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[1] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 1, parseInt(e.target.value))}
+                                            placeholder="dy"
+                                            title="dy (axe Y)"
+                                            className="w-14 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                        />
+                                    </div>
+                                    <button 
+                                        onClick={() => handleSendMove(v.name)}
+                                        className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500 shadow-[0_0_5px_rgba(6,182,212,0.1)] hover:shadow-[0_0_10px_rgba(6,182,212,0.3)]">
+                                        GO
+                                    </button>
+                                </div>
+                                
+                                {/* Autres actions futures (Attack...) */}
+                                <div className="flex gap-2">
+                                    <button className="flex-1 bg-red-950/40 hover:bg-red-900/80 text-red-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-red-800/50 hover:border-red-500">
+                                        Attack
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     ))
