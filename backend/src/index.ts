@@ -48,8 +48,7 @@ if (state.vessels.length === 0) {
         "type": "start",
         "team": process.env.TEAM_NAME || "FTP",
         "vessels": [
-            [7, 6, 1, 1],
-            [1, 0, 4, 5],
+            [7, 6, 4, 7],
         ],
         "key": state.key,
     }));
