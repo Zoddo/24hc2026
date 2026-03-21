@@ -27,6 +27,7 @@ export default class WS extends EventEmitter {
         this.ws.onclose = (event) => {
             log(`[${this.name}] WebSocket connection closed: ${event.reason} (Code: ${event.code})`);
             if (this._heartbeat) clearInterval(this._heartbeat);
+            this.relaytoClients({ code: event.code, reason: event.reason }, 'ws_close');
         };
     }
 
@@ -53,7 +54,7 @@ export default class WS extends EventEmitter {
                 client.send(JSON.stringify({
                     name: this.name,
                     type,
-                    stype: data.type,
+                    stype: data?.type,
                     data,
                 }));
             }
