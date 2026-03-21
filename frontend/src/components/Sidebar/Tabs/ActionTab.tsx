@@ -1,19 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GameState } from '../../../types/game.types';
 
 interface Props {
     gameState: GameState | null;
     sendCommand: (cmd: unknown) => void;
     addLocalEffect: (vesselName: string, type: string, dx: number, dy: number) => void;
+    selectedTarget?: { x: number; y: number; type: 'attack' | 'move'; vesselName?: string } | null;
 }
 
-export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect }) => {
+export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect, selectedTarget }) => {
     const [commandStr, setCommandStr] = useState('');
     
     // States issus de Attack_view
     const [attackState, setAttackState] = useState<{vessel: string, type: 'normal' | 'missile' | 'iem'} | null>(null);
     const [targetX, setTargetX] = useState('');
     const [targetY, setTargetY] = useState('');
+    
+    // Remplir automatiquement les coordonnées quand une cible est sélectionnée
+    useEffect(() => {
+        if (selectedTarget) {
+            if (selectedTarget.type === 'move') {
+                // Remplir les coordonnées de déplacement pour le vaisseau qui a cliqué
+                const vesselName = selectedTarget.vesselName;
+                if (vesselName) {
+                    setMoveVectors(prev => ({
+                        ...prev,
+                        [vesselName]: [Math.round(selectedTarget.x), Math.round(selectedTarget.y)]
+                    }));
+                }
+            } else {
+                // Remplir les coordonnées d'attaque
+                setTargetX(String(Math.round(selectedTarget.x)));
+                setTargetY(String(Math.round(selectedTarget.y)));
+            }
+        }
+    }, [selectedTarget]);
 
     // State issu de main
     const [moveVectors, setMoveVectors] = useState<Record<string, [number, number]>>({});

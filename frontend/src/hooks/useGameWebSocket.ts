@@ -83,8 +83,10 @@ export const useGameWebSocket = () => {
                             let newScannedObjects = currentState.scannedObjects;
                             let newLogs = currentState.logs;
 
-                            // Nettoyage des vieux objets
-                            newScannedObjects = newScannedObjects.filter(o => (now - o.timestamp < o.scanInterval));
+                            // Nettoyage des vieux objets (mais pas les astéroïdes qui sont statiques)
+                            newScannedObjects = newScannedObjects.filter(o => 
+                                o.what === 'asteroid' || (now - o.timestamp < o.scanInterval)
+                            );
 
                             // Si le scan passif est un mouvement (sans position absolue, on a juste movement=[dx,dy])
                             if ((data.stype === 'passive_scan' || scanData.type === 'passive_scan') && scanData.what === 'move') {
