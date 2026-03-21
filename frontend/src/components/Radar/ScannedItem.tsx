@@ -9,7 +9,10 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
     const CELL_SIZE = 40;
     
     // dx and dy (relatif au vaisseau, le vaisseau est à 0,0)
+    // Supporte 2D, 3D, 4D - on affiche juste X et Y
     const [dx, dy] = obj.position;
+    const dz = obj.position.length > 2 ? obj.position[2] : undefined;
+    const dw = obj.position.length > 3 ? obj.position[3] : undefined;
     
     const left = `calc(50% + ${dx * CELL_SIZE}px)`;
     const top = `calc(50% + ${dy * CELL_SIZE}px)`;
@@ -61,7 +64,7 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
                 borderRadius: obj.what === 'asteroid' ? '50%' : '6px',
                 animationDuration: `${obj.scanInterval}ms` // Dynamiquement appliqué basé sur le hello payload
             }}
-            title={`${obj.what.toUpperCase()} at [${dx}, ${dy}]`}
+            title={`${obj.what.toUpperCase()} at [${dx}, ${dy}${dz !== undefined ? `, ${dz}` : ''}${dw !== undefined ? `, ${dw}` : ''}]`}
         >
             {/* Icône du vaisseau */}
             <span className="text-[12px] font-bold opacity-90 select-none">

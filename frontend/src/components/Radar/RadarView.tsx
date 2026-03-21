@@ -14,6 +14,11 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => 
     const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
     const [userZoom, setUserZoom] = useState<number>(1); // Multiplicateur de zoom manuel
 
+    // Déterminer la dimensionnalité de l'univers basée sur les objets détectés
+    const universeDimension = scannedObjects.reduce<number>((maxDim, obj) => {
+        return Math.max(maxDim, obj.position.length);
+    }, vessel.position ? vessel.position.length : 2);
+
     // Permet de connaître la taille physique (en pixels) du container radar
     useEffect(() => {
         if (!containerRef.current) return;
@@ -42,8 +47,13 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => 
 
     // 1. On cherche la distance maximum (en X ou Y) parmi tous les objets scannés
     // On met un minimum de 8 cases depuis le centre pour ne pas être trop zoomé de base.
+    // Supporte 2D, 3D et 4D : on prend juste X et Y pour le calcul du zoom
     const maxCoord = scannedObjects.reduce((max, obj) => {
-        return Math.max(max, Math.abs(obj.position[0]), Math.abs(obj.position[1]));
+        return Math.max(
+            max, 
+            Math.abs(obj.position[0]), 
+            Math.abs(obj.position[1])
+        );
     }, 8);
 
     // 2. On rajoute 2 cases de padding pour que les objets sur les bords ne touchent pas les bords de l'écran
@@ -114,8 +124,13 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => 
             
             {/* Label Radar pour différencier et afficher l'énergie */}
             <div className="absolute top-4 left-4 z-10 bg-black/60 p-3 rounded border border-cyan-800/50 flex flex-col gap-2 backdrop-blur-md">
-                <div className="text-cyan-400 font-mono text-xs">
-                    RADAR LINK: <span className="text-white font-bold">{vessel.name}</span>
+                <div className="flex items-center justify-between gap-4">
+                    <div className="text-cyan-400 font-mono text-xs">
+                        RADAR LINK: <span className="text-white font-bold">{vessel.name}</span>
+                    </div>
+                    <div className="text-[10px] text-gray-400 font-mono px-2 py-1 bg-gray-900/50 rounded border border-gray-700/50">
+                        {universeDimension}D
+                    </div>
                 </div>
                 <div className="flex items-center gap-2">
                     <span className="text-[10px] text-gray-500 font-mono">NRG:</span>
