@@ -85,8 +85,9 @@ export const useGameWebSocket = () => {
                             let newLogs = currentState.logs;
 
                             // Nettoyage des vieux objets (mais pas les astéroïdes qui sont statiques)
+                            // Les objets restent visibles 3x plus longtemps pour que les mouvements se mettent à jour
                             newScannedObjects = newScannedObjects.filter(o => 
-                                o.what === 'asteroid' || (now - o.timestamp < o.scanInterval)
+                                o.what === 'asteroid' || (now - o.timestamp < o.scanInterval * 3)
                             );
 
                             // Si le scan passif est un mouvement (sans position absolue, on a juste movement=[dx,dy])
