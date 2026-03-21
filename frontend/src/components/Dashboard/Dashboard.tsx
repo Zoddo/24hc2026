@@ -35,7 +35,7 @@ export const Dashboard: React.FC = () => {
         <div className="flex w-screen h-screen bg-[#050505] text-gray-100 font-sans selection:bg-cyan-900 selection:text-white overflow-hidden">
             
             {/* Conteneur principal qui se rétrécit quand la sidebar s'ouvre */}
-            <div className={`flex-1 relative transition-all duration-300 ${vesselCount > 0 ? 'grid gap-1 bg-cyan-900/20 ' + getGridClass(vesselCount) : 'flex'}`}>
+            <div className={`flex-1 relative transition-all duration-300 ${vesselCount > 0 ? 'grid gap-6 bg-cyan-900/20 p-4 ' + getGridClass(vesselCount) : 'flex'}`}>
                 {!gameState || vesselCount === 0 ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-[#050505] w-full h-full">
                         <div className="absolute inset-0 opacity-20 pointer-events-none" 
@@ -49,13 +49,17 @@ export const Dashboard: React.FC = () => {
                     </div>
                 ) : (
                     gameState.vessels.map(v => (
-                        <RadarView 
-                            key={v.name} 
-                            vessel={v} 
-                            scannedObjects={filteredScannedObjects[v.name] || []} 
-                            tick={gameState.tick}
-                            onSelectTarget={(x, y, type, vesselName) => setSelectedTarget({ x, y, type, vesselName })}
-                        />
+                        <div
+                            key={v.name}
+                            className="border-2 border-cyan-700/60 rounded-lg overflow-hidden shadow-[0_0_15px_rgba(6,182,212,0.3)] backdrop-blur-sm bg-black/40 hover:border-cyan-500/80 hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-all duration-300"
+                        >
+                            <RadarView 
+                                vessel={v} 
+                                scannedObjects={filteredScannedObjects[v.name] || []} 
+                                tick={gameState.tick}
+                                onSelectTarget={(x, y, type, vesselName) => setSelectedTarget({ x, y, type, vesselName })}
+                            />
+                        </div>
                     ))
                 )}
 
