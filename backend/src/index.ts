@@ -66,3 +66,15 @@ if (state.vessels.length === 0) {
 for (const [index, token] of state.vessels.entries()) {
     vessels[index] = new Vessel(index + 1, state.key, token, server);
 }
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+function shutdown() {
+    log('Shutting down gracefully...');
+    server.close();
+    vessels.forEach(v => v.shutdown());
+    wsMain.shutdown();
+
+    setTimeout(() => { process.exit(0); }, 1000).unref();
+};
