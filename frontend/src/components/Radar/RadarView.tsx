@@ -10,7 +10,7 @@ interface Props {
     onSelectTarget?: (x: number, y: number, type: 'attack' | 'move', vesselName?: string) => void;
 }
 
-export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick, onSelectTarget }) => {
+const RadarViewComponent: React.FC<Props> = ({ vessel, scannedObjects, tick, onSelectTarget }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
     const [userZoom, setUserZoom] = useState<number>(1); // Multiplicateur de zoom manuel
@@ -88,14 +88,7 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick, onSel
                         height: `${basePixelSize}px`
                     }}
                 >
-                    {/* Grid Background torique (toujours visible) centré sur 50% 50% */}
-                    <div className="absolute inset-0 opacity-20 pointer-events-none" 
-                         style={{
-                             backgroundImage: 'linear-gradient(#06b6d4 1px, transparent 1px), linear-gradient(90deg, #06b6d4 1px, transparent 1px)',
-                             backgroundSize: '40px 40px',
-                             backgroundPosition: 'calc(50% - 20px) calc(50% - 20px)'
-                         }}
-                    />
+                    {/* Grid Background torique SUPPRIMÉ */}
 
                     {/* Radar Content : Affichage pur des vaisseaux */}
                     {/* Le Vaisseau lui-même, forcé au centre de SON radar (50%, 50%) */}
@@ -192,3 +185,5 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick, onSel
         </div>
     );
 };
+
+export const RadarView = React.memo(RadarViewComponent);

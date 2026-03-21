@@ -64,3 +64,28 @@ Interprétés dans le Frontend avec les conditions de parsing suivantes (`stype`
     "movement": [2, 1] 
   }
   ```
+
+### Événements de dégâts (HP)
+Les dégâts arrivent généralement via l'enveloppe proxy (`type: "recv"`) avec `stype` égal à `damage` (et parfois `dammage` selon la source).
+
+- **Format relayé (cas nominal)** :
+  ```json
+  {
+    "name": "vessel1",
+    "type": "recv",
+    "stype": "damage",
+    "data": { "type": "damage", "hp": 73 }
+  }
+  ```
+
+- **Compatibilité typo source** :
+  ```json
+  {
+    "name": "vessel1",
+    "type": "recv",
+    "stype": "dammage",
+    "data": { "type": "dammage", "dammage": 20 }
+  }
+  ```
+
+Règle Frontend: si `hp` est fourni, il remplace la valeur courante; sinon si un montant de dégâts (`damage`/`dammage`/`amount`) est fourni, le Frontend recalcule `hp = max(0, hp_courant - dégâts)`.

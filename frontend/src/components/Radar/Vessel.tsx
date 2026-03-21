@@ -8,7 +8,7 @@ interface Props {
     isCenter?: boolean;
 }
 
-export const Vessel: React.FC<Props> = ({ vessel, isCenter }) => {
+const VesselComponent: React.FC<Props> = ({ vessel, isCenter }) => {
     const CELL_SIZE = 40; // Correspond à la taille de la grille dans RadarView (40px 40px)
 
     // Position (gridX, gridY)
@@ -205,3 +205,5 @@ export const Vessel: React.FC<Props> = ({ vessel, isCenter }) => {
         </div>
     );
 };
+
+export const Vessel = React.memo(VesselComponent);
