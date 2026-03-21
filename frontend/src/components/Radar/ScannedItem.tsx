@@ -18,10 +18,10 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
         switch (obj.what) {
             case 'vessel': return 'bg-red-500 border-red-400 text-red-100 shadow-[0_0_10px_#ef4444] animate-pulse';
             case 'asteroid': return 'bg-orange-800 border-orange-600 text-orange-200 shadow-[0_0_10px_#9a3412]';
-            case 'mine': return 'bg-yellow-500 border-yellow-300 text-yellow-900 shadow-[0_0_10px_#eab308]';
+            case 'mine': return 'bg-yellow-400 border-yellow-200 text-yellow-900 shadow-[0_0_15px_#fbbf24_,_inset_0_0_8px_#fbbf24]';
             case 'torpedo': return 'bg-purple-500 border-purple-300 text-white shadow-[0_0_10px_#a855f7]';
             case 'resource': return 'bg-emerald-500 border-emerald-300 text-emerald-900 shadow-[0_0_10px_#10b981]';
-            case 'explosion': return 'bg-red-600 border-yellow-400 text-yellow-100 shadow-[0_0_20px_#ef4444] animate-ping z-20';
+            case 'explosion': return 'bg-red-600 border-yellow-400 text-yellow-100 shadow-[0_0_20px_#ef4444] z-20';
             default: return 'bg-gray-500 border-gray-400';
         }
     };
@@ -194,7 +194,7 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
         <div
             // key={obj.timestamp} force le React component à se remonter quand le timestamp change, relançant l'animation !
             key={obj.timestamp}
-            className={`absolute flex items-center justify-center border-2 animate-scan-fade ${getStyle()}`}
+            className={`absolute flex items-center justify-center border-2 ${obj.what === 'mine' ? 'animate-mine-armed' : obj.what === 'explosion' ? 'animate-explosion' : 'animate-scan-fade'} ${getStyle()}`}
             style={{ 
                 left, 
                 top,
