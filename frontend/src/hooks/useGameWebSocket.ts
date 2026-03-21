@@ -41,6 +41,12 @@ export const useGameWebSocket = () => {
                         setGameState(prev => ({
                             vessels: vesselsInfo,
                             scannedObjects: prev?.scannedObjects || [],
+                            logs: prev?.logs || [{
+                                id: Date.now().toString(),
+                                timestamp: Date.now(),
+                                text: `System connected. Detected ${vesselsInfo.length} vessels.`,
+                                type: 'success'
+                            }],
                             // Fallback par défaut si la taille de la map n'est pas dans le hello
                             mapWidth: prev?.mapWidth || data.mapWidth || 1000, 
                             mapHeight: prev?.mapHeight || data.mapHeight || 1000,
@@ -48,39 +54,105 @@ export const useGameWebSocket = () => {
                         }));
                     } else if (data.type === 'GAME_STATE') {
                         setGameState(data.payload);
-                    } else if (data.type === 'recv' && data.name && (data.stype === 'active_scan' || data.data?.type === 'active_scan')) {
-                        // Cas où l'on reçoit une position relative d'un scan
+                    } else if (data.type === 'recv' && data.name && (
+                        data.stype === 'active_scan' || data.stype === 'passive_scan' || 
+                        data.data?.type === 'active_scan' || data.data?.type === 'passive_scan'
+                    )) {
+                        // Cas où l'on reçoit une position relative d'un scan (actif ou passif)
                         setGameState(prev => {
                             if (!prev) return prev;
                             const scanData = data.data;
-                            if (!scanData || !scanData.position) return prev;
+                            if (!scanData) return prev;
                             
                             const now = Date.now();
-                            // ID unique par case et par type pour pouvoir l'écraser s'il est rafraîchi par un nouveau scan
-                            const newObjId = `${data.name}-${scanData.what}-${scanData.position[0]}-${scanData.position[1]}`;
-                            
                             // On retrouve le vaisseau pour lire son scanInterval (ou fallback par défaut de 6s)
                             const vessel = prev.vessels.find(v => v.name === data.name);
                             const scanInterval = vessel?.scanInterval || 6000;
 
-                            const newObj = {
-                                id: newObjId,
-                                scannedBy: data.name,
-                                what: scanData.what,
-                                position: scanData.position as [number, number],
-                                timestamp: now,
-                                scanInterval: scanInterval
-                            };
+                            let newScannedObjects = prev.scannedObjects;
+                            let newLogs = prev.logs;
 
-                            // On retire les vieux objets (dont le temps de scan est dépassé) pour nettoyer le DOM, 
-                            // et l'objet à la même position s'il existe déjà pour le remplacer (remettre l'opacité à 1)
-                            const filteredObjects = prev.scannedObjects.filter(o => 
-                                o.id !== newObjId && (now - o.timestamp < o.scanInterval)
-                            );
+                            // Nettoyage des vieux objets
+                            newScannedObjects = newScannedObjects.filter(o => (now - o.timestamp < o.scanInterval));
+
+                            // Si le scan passif est un mouvement (sans position absolue, on a juste movement=[dx,dy])
+                            if ((data.stype === 'passive_scan' || scanData.type === 'passive_scan') && scanData.what === 'move') {
+                                const moveId = `${data.name}-move-${now}`;
+                                const enemyName = scanData.vessel; // Nom de l'ennemi (ex: 'Equipe:3')
+                                const movement = scanData.movement as [number, number]; // [dx, dy] vecteur de déplacement
+
+                                // On regarde si on connait déjà ce vaisseau grâce à un scan actif précédent
+                                const existingEnemyIndex = newScannedObjects.findIndex(o => o.what === 'vessel' && o.scannedBy === data.name && o.id.includes(enemyName || ''));
+
+                                if (existingEnemyIndex !== -1 && movement) {
+                                    // On met à jour sa position estimée sur le radar !
+                                    const oldPos = newScannedObjects[existingEnemyIndex].position;
+                                    const newPos: [number, number] = [oldPos[0] + movement[0], oldPos[1] + movement[1]];
+                                    
+                                    newScannedObjects[existingEnemyIndex] = {
+                                        ...newScannedObjects[existingEnemyIndex],
+                                        position: newPos,
+                                        timestamp: now, // On reset le timer de disparition vu qu'on a une info fraîche
+                                        lastMovement: movement // On sauvegarde le mouvement pour la flèche
+                                    };
+                                    
+                                    newLogs = [...newLogs, {
+                                        id: moveId,
+                                        timestamp: now,
+                                        text: `[${data.name}] Tracked movement of ${enemyName} to [${newPos[0]}, ${newPos[1]}]`,
+                                        type: 'info'
+                                    }];
+                                } else {
+                                    // Si on ne le connaissait pas, on le met juste dans les logs
+                                    newLogs = [...newLogs, {
+                                        id: moveId,
+                                        timestamp: now,
+                                        text: `[${data.name}] Detected movement of unknown ${enemyName || 'vessel'} by vector [${movement?.join(', ')}]`,
+                                        type: 'warning'
+                                    }];
+                                }
+                            } else if (scanData.position) {
+                                // Scans actifs ou explosions
+                                // Si c'est un vaisseau, on stocke son nom dans l'id pour pouvoir le retrouver lors d'un move passif
+                                const objName = scanData.what === 'vessel' && scanData.vessel ? scanData.vessel : scanData.what;
+                                const newObjId = `${data.name}-${objName}-${scanData.position[0]}-${scanData.position[1]}`;
+                                
+                                const newObj = {
+                                    id: newObjId,
+                                    scannedBy: data.name,
+                                    what: scanData.what,
+                                    position: scanData.position as [number, number],
+                                    timestamp: now,
+                                    scanInterval: scanData.what === 'explosion' ? 3000 : scanInterval // Explosion disparaît plus vite
+                                };
+
+                                // On retire l'objet s'il existait déjà pour le remplacer
+                                // Si c'est un vaisseau scanné, on retire ses anciennes positions potentielles
+                                if (scanData.what === 'vessel' && scanData.vessel) {
+                                    newScannedObjects = newScannedObjects.filter(o => !(o.what === 'vessel' && o.id.includes(scanData.vessel)));
+                                } else {
+                                    newScannedObjects = newScannedObjects.filter(o => o.id !== newObjId);
+                                }
+                                
+                                newScannedObjects.push(newObj);
+
+                                if (scanData.what === 'explosion') {
+                                    newLogs = [...newLogs, {
+                                        id: `${newObjId}-log`,
+                                        timestamp: now,
+                                        text: `[${data.name}] Explosion detected at relative [${scanData.position.join(', ')}]`,
+                                        type: 'error'
+                                    }];
+                                }
+                            }
                             
+                            // On limite à 50 logs max
+                            if (newLogs.length > 50) newLogs = newLogs.slice(-50);
+
                             return {
                                 ...prev,
-                                scannedObjects: [...filteredObjects, newObj]
+                                scannedObjects: newScannedObjects,
+                                logs: newLogs
                             };
                         });
                     } else if (data.type === 'energy_update' && data.name && typeof data.energy === 'number') {
@@ -99,6 +171,7 @@ export const useGameWebSocket = () => {
                         setGameState(prev => ({
                             vessels: data.vessels,
                             scannedObjects: prev?.scannedObjects || [],
+                            logs: prev?.logs || [],
                             mapWidth: data.mapWidth || prev?.mapWidth || 1000,
                             mapHeight: data.mapHeight || prev?.mapHeight || 1000,
                             tick: data.tick || prev?.tick || 0

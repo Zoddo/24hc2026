@@ -46,20 +46,11 @@ export const Dashboard: React.FC = () => {
                 )}
 
                 {/* Floating Header */}
-                <header className="absolute top-0 left-0 w-full p-6 flex justify-center pointer-events-none z-20">
-                    <div className="pointer-events-auto bg-black/60 backdrop-blur-md p-4 rounded-xl border border-gray-800 shadow-[0_10px_30px_rgba(0,0,0,0.8)] flex flex-col items-center">
-                        <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-purple-500 tracking-tighter uppercase drop-shadow-sm leading-none">
-                            Space Ants
-                        </h1>
-                        <p className="text-[10px] font-mono text-gray-400 tracking-widest mt-2 uppercase">
-                            Fleet Command Interface // v1.1.0
-                        </p>
+                <header className="absolute top-0 left-0 w-full p-6 flex justify-end items-start pointer-events-none z-20">
+                    <div className="pointer-events-auto">
+                        <ConnectionStatus status={status} />
                     </div>
                 </header>
-                
-                <div className="absolute top-6 right-6 z-20 pointer-events-auto">
-                    <ConnectionStatus status={status} />
-                </div>
             </div>
 
             {/* Sidebar Coulissante à Droite dans le flex layout */}

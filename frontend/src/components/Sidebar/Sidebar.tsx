@@ -26,7 +26,7 @@ export const Sidebar: React.FC<Props> = ({ gameState, sendCommand }) => {
             <div 
                 className={`h-full bg-black/80 backdrop-blur-xl border-l border-cyan-900/50 shadow-[-10px_0_30px_rgba(0,0,0,0.5)] transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] pointer-events-auto flex flex-col shrink-0 ${activeTab ? 'w-96' : 'w-0 overflow-hidden border-none'}`}
             >
-                {activeTab === 'LOGS' && <LogsTab />}
+                {activeTab === 'LOGS' && <LogsTab gameState={gameState} />}
                 {activeTab === 'CHAT' && <ChatTab />}
                 {activeTab === 'ACTION' && <ActionTab gameState={gameState} sendCommand={sendCommand} />}
             </div>
