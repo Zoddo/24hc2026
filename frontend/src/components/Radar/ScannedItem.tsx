@@ -3,9 +3,10 @@ import { ScannedObject } from '../../types/game.types';
 
 interface Props {
     obj: ScannedObject;
+    onSelectTarget?: () => void;
 }
 
-export const ScannedItem: React.FC<Props> = ({ obj }) => {
+export const ScannedItem: React.FC<Props> = ({ obj, onSelectTarget }) => {
     const CELL_SIZE = 40;
     
     // dx and dy (relatif au vaisseau, le vaisseau est à 0,0)
@@ -194,7 +195,12 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
         <div
             // key={obj.timestamp} force le React component à se remonter quand le timestamp change, relançant l'animation !
             key={obj.timestamp}
-            className={`absolute flex items-center justify-center border-2 ${obj.what === 'mine' ? 'animate-mine-armed' : obj.what === 'explosion' ? 'animate-explosion' : 'animate-scan-fade'} ${getStyle()}`}
+            onClick={() => {
+                if (onSelectTarget && ['vessel', 'asteroid', 'resource'].includes(obj.what)) {
+                    onSelectTarget();
+                }
+            }}
+            className={`absolute flex items-center justify-center border-2 ${obj.what === 'mine' ? 'animate-mine-armed' : obj.what === 'explosion' ? 'animate-explosion' : 'animate-scan-fade'} ${getStyle()} ${['vessel', 'asteroid', 'resource'].includes(obj.what) ? 'cursor-pointer hover:shadow-[0_0_20px_rgba(0,255,0,0.6)]' : ''}`}
             style={{ 
                 left, 
                 top,
@@ -202,7 +208,8 @@ export const ScannedItem: React.FC<Props> = ({ obj }) => {
                 height: `${CELL_SIZE - 6}px`,
                 borderRadius: obj.what === 'asteroid' ? '50%' : '6px',
                 animationDuration: `${obj.scanInterval}ms`, // Dynamiquement appliqué basé sur le hello payload
-                transform: 'translate(-50%, -50%)'
+                transform: 'translate(-50%, -50%)',
+                transition: 'box-shadow 0.2s ease'
             }}
             title={`${obj.what.toUpperCase()} at [${dx}, ${dy}]`}
         >

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useGameWebSocket } from '../../hooks/useGameWebSocket';
 import { ConnectionStatus } from './ConnectionStatus';
 import { RadarView } from '../Radar/RadarView';
@@ -7,6 +7,9 @@ import { Sidebar } from '../Sidebar/Sidebar';
 export const Dashboard: React.FC = () => {
     // La logique WebSocket est séparée de l'UI grâce à ce hook
     const { status, gameState, sendCommand, addLocalEffect } = useGameWebSocket();
+    
+    // État pour la cible sélectionnée
+    const [selectedTarget, setSelectedTarget] = useState<{ x: number; y: number; type: 'attack' | 'move'; vesselName?: string } | null>(null);
 
     // Détermine le format de la grille en fonction du nombre de vaisseaux (1 à 6)
     const getGridClass = (count: number) => {
@@ -40,7 +43,8 @@ export const Dashboard: React.FC = () => {
                             key={v.name} 
                             vessel={v} 
                             scannedObjects={(gameState.scannedObjects || []).filter(o => o.scannedBy === v.name)} 
-                            tick={gameState.tick} 
+                            tick={gameState.tick}
+                            onSelectTarget={(x, y, type, vesselName) => setSelectedTarget({ x, y, type, vesselName })}
                         />
                     ))
                 )}
@@ -54,7 +58,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             {/* Sidebar Coulissante à Droite dans le flex layout */}
-            <Sidebar gameState={gameState} sendCommand={sendCommand} addLocalEffect={addLocalEffect} />
+            <Sidebar gameState={gameState} sendCommand={sendCommand} addLocalEffect={addLocalEffect} selectedTarget={selectedTarget} />
             
         </div>
     );

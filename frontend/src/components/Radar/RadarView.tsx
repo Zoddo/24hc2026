@@ -7,9 +7,10 @@ interface Props {
     vessel: VesselType;
     scannedObjects: ScannedObject[];
     tick: number;
+    onSelectTarget?: (x: number, y: number, type: 'attack' | 'move', vesselName?: string) => void;
 }
 
-export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => {
+export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick, onSelectTarget }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
     const [userZoom, setUserZoom] = useState<number>(1); // Multiplicateur de zoom manuel
@@ -102,7 +103,15 @@ export const RadarView: React.FC<Props> = ({ vessel, scannedObjects, tick }) => 
 
                     {/* Les objets scannés par ce vaisseau */}
                     {scannedObjects.map((obj) => (
-                        <ScannedItem key={obj.id} obj={obj} />
+                        <ScannedItem 
+                            key={obj.id} 
+                            obj={obj}
+                            onSelectTarget={onSelectTarget ? () => {
+                                const [dx, dy] = obj.position;
+                                const selectionType = obj.what === 'resource' ? 'move' : 'attack';
+                                onSelectTarget(dx, dy, selectionType, vessel.name);
+                            } : undefined}
+                        />
                     ))}
                 </div>
             </div>
