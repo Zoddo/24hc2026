@@ -5,7 +5,7 @@ export type VesselType = 'SCOUT' | 'FIGHTER' | 'CRUISER' | string;
 export interface ScannedObject {
     id: string;
     scannedBy: string; // Nom du vaisseau qui a fait le scan
-    what: 'vessel' | 'asteroid' | 'mine' | 'torpedo' | 'resource' | 'explosion' | string;
+    what: 'vessel' | 'asteroid' | 'mine' | 'torpedo' | 'resource' | 'explosion' | 'iem' | 'missile' | 'laser' | string;
     position: Position; // [dx, dy] relatif au vaisseau
     timestamp: number;  // Heure d'apparition pour gérer le fade-out
     scanInterval: number; // Temps de visibilité avant fade-out en ms

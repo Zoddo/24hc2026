@@ -16,6 +16,30 @@
     animation-timing-function: ease-out;
     animation-fill-mode: forwards;
   }
+  
+  /* Animations de la branche Attack_view */
+  .animate-weapon-fade {
+    animation-name: weaponFade;
+    animation-timing-function: ease-out;
+    animation-fill-mode: forwards;
+  }
+  .animate-shockwave {
+    animation-name: shockwave;
+    animation-timing-function: ease-out;
+    animation-fill-mode: forwards;
+  }
+  .animate-missile-fly {
+    animation-name: missileFly;
+    animation-timing-function: ease-in;
+    animation-fill-mode: forwards;
+  }
+  .animate-missile-explosion {
+    animation-name: missileExplosion;
+    animation-timing-function: ease-out;
+    animation-fill-mode: forwards;
+  }
+
+  /* Animations de la branche main */
   .animate-thrust-pulse {
     animation: thrustPulse 0.5s ease-out forwards;
   }
@@ -31,6 +55,48 @@
   100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
 }
 
+/* --- KEYFRAMES : ATTACK_VIEW --- */
+@keyframes weaponFade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes shockwave {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; border-width: 6px; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; border-width: 1px; }
+}
+
+@keyframes missileFly {
+  0% { transform: translateX(0px); opacity: 1; }
+  70% { opacity: 1; }
+  85% { opacity: 0; }
+  100% { transform: translateX(var(--missile-dist, 600px)); opacity: 0; }
+}
+
+@keyframes laserFire {
+  0% { transform: scaleX(0); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+@keyframes iemExplosion {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; border-width: 6px; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; border-width: 1px; }
+}
+
+@keyframes iemTrail {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes missileExplosion {
+  0% { transform: scale(0); opacity: 1; }
+  50% { opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* --- KEYFRAMES : MAIN --- */
 @keyframes thrustPulse {
   0% { transform: scale(1); opacity: 1; border-color: white; }
   100% { transform: scale(1.5); opacity: 0; border-color: #22d3ee; }

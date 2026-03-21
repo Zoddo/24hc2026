@@ -128,13 +128,20 @@ export const useGameWebSocket = () => {
                                 const objName = scanData.what === 'vessel' && scanData.vessel ? scanData.vessel : scanData.what;
                                 const newObjId = `${data.name}-${objName}-${scanData.position[0]}-${scanData.position[1]}`;
                                 
-                                const newObj = {
+                                let customScanInterval = scanInterval;
+                                if (scanData.what === 'explosion') customScanInterval = 3000;
+                                else if (scanData.what === 'laser') customScanInterval = 500;
+                                else if (scanData.what === 'missile') customScanInterval = 1000;
+                                else if (scanData.what === 'iem') customScanInterval = 1500;
+
+                                const newObj: ScannedObject = {
                                     id: newObjId,
                                     scannedBy: data.name,
                                     what: scanData.what,
                                     position: scanData.position as [number, number],
                                     timestamp: now,
-                                    scanInterval: scanData.what === 'explosion' ? 3000 : scanInterval // Explosion disparaît plus vite
+                                    scanInterval: customScanInterval,
+                                    lastMovement: (scanData.vector || scanData.movement) as [number, number] | undefined
                                 };
 
                                 // On retire l'objet s'il existait déjà pour le remplacer
@@ -153,6 +160,13 @@ export const useGameWebSocket = () => {
                                         timestamp: now,
                                         text: `[${data.name}] Explosion detected at relative [${scanData.position.join(', ')}]`,
                                         type: 'error'
+                                    }];
+                                } else if (['laser', 'missile', 'iem'].includes(scanData.what)) {
+                                    newLogs = [...newLogs, {
+                                        id: `${newObjId}-log`,
+                                        timestamp: now,
+                                        text: `[${data.name}] Detected ${scanData.what.toUpperCase()} at relative [${scanData.position.join(', ')}]`,
+                                        type: 'warning'
                                     }];
                                 }
                             }
@@ -310,6 +324,31 @@ export const useGameWebSocket = () => {
         }
     }, []);
 
+    const addLocalEffect = useCallback((vesselName: string, type: string, dx: number, dy: number) => {
+        setGameState(prev => {
+            if (!prev) return prev;
+            const now = Date.now();
+            let customScanInterval = 1000;
+            if (type === 'laser') customScanInterval = 500;
+            if (type === 'missile') customScanInterval = 1000;
+            if (type === 'iem') customScanInterval = 1500;
+
+            const newObj = {
+                id: `local-${vesselName}-${type}-${now}`,
+                scannedBy: vesselName,
+                what: type,
+                position: [dx, dy] as [number, number],
+                timestamp: now,
+                scanInterval: customScanInterval
+            };
+
+            return {
+                ...prev,
+                scannedObjects: [...prev.scannedObjects, newObj]
+            };
+        });
+    }, []);
+
     useEffect(() => {
         connect();
         return () => {
@@ -324,5 +363,5 @@ export const useGameWebSocket = () => {
         };
     }, [connect]);
 
-    return { status, gameState, sendCommand };
+    return { status, gameState, sendCommand, addLocalEffect };
 };
