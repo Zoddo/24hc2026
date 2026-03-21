@@ -21,6 +21,7 @@ Chaque champion doit être une entité complète, logique et compétitive.
 - **Format :** **Un seul fichier par champion.** Toute la logique (états, utilitaires internes, calculs) doit résider dans ce fichier unique pour garantir la portabilité vers la VM.
 - **Performance :** L'algorithme doit être frugal en ressources (complexité temporelle minimale). Évite les allocations d'objets massives dans les boucles principales.
 - **Adaptabilité :** Le code généré doit respecter scrupuleusement les interfaces (API) décrites dans `/doc_vm`.
+- **Backend existant :** Un backend WebSocket existe déjà dans `/backend`. Tu ne dois **jamais** créer de nouveau backend ni de serveur. Utilise et exploite le backend existant tel quel. Si un champion a besoin de communiquer, il doit le faire via les interfaces déjà en place dans le backend. Toute modification au backend doit se faire dans les fichiers existants, jamais en en créant un nouveau.
 
 # 📏 Règles Strictes de Conception
 1. **Modularité Interne :** Structure le fichier avec des sections claires (Configuration/Constantes, État Interne, Fonctions de Perception, Prise de Décision).
