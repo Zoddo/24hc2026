@@ -71,7 +71,7 @@ export default class Vessel {
     }
 
     private consumeEnergy(amount: number) {
-        if (this.energy < amount) {
+        if (this.energy - 4 < amount) {
             log(`Vessel ${this.id} does not have enough energy to perform this action.`);
             return false;
         }
