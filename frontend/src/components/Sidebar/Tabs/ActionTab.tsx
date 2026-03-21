@@ -9,9 +9,14 @@ interface Props {
 
 export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect }) => {
     const [commandStr, setCommandStr] = useState('');
+    
+    // States issus de Attack_view
     const [attackState, setAttackState] = useState<{vessel: string, type: 'normal' | 'missile' | 'iem'} | null>(null);
     const [targetX, setTargetX] = useState('');
     const [targetY, setTargetY] = useState('');
+
+    // State issu de main
+    const [moveVectors, setMoveVectors] = useState<Record<string, [number, number]>>({});
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
@@ -25,6 +30,26 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
         } catch (err) {
             console.error("Format JSON invalide");
         }
+    };
+
+    const handleMoveChange = (vesselName: string, index: 0 | 1, value: number) => {
+        setMoveVectors(prev => {
+            const current = prev[vesselName] || [0, 0];
+            const newVec: [number, number] = [...current] as [number, number];
+            newVec[index] = isNaN(value) ? 0 : value;
+            return { ...prev, [vesselName]: newVec };
+        });
+    };
+
+    const handleSendMove = (vesselName: string) => {
+        const vec = moveVectors[vesselName] || [0, 0];
+        sendCommand({
+            name: vesselName,
+            data: {
+                type: "move",
+                direction: vec
+            }
+        });
     };
 
     return (
@@ -80,11 +105,37 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                                 </div>
                                 <div><span className="text-gray-600">DIR:</span> <span className="text-white">{v.heading ?? 0}°</span></div>
                             </div>
-                            <div className="flex gap-2 mt-2">
-                                <button className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
-                                    Move
-                                </button>
-                                <div className="flex-1 flex gap-1">
+
+                            {/* Actions Panel */}
+                            <div className="flex flex-col gap-2 mt-2 border-t border-gray-800/50 pt-3">
+                                {/* Panneau de Déplacement (Fusion main) */}
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-gray-500 font-mono w-10">MOVE:</span>
+                                    <div className="flex gap-1">
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[0] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 0, parseInt(e.target.value))}
+                                            placeholder="dx"
+                                            className="w-14 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                        />
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[1] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 1, parseInt(e.target.value))}
+                                            placeholder="dy"
+                                            className="w-14 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                        />
+                                    </div>
+                                    <button 
+                                        onClick={() => handleSendMove(v.name)}
+                                        className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
+                                        GO
+                                    </button>
+                                </div>
+                                
+                                {/* Panneau d'Attaque (Fusion Attack_view) */}
+                                <div className="flex gap-1">
                                     <button 
                                         onClick={() => setAttackState({vessel: v.name, type: 'normal'})}
                                         className="flex-1 bg-red-950/40 hover:bg-red-900/80 text-red-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-red-800/50 hover:border-red-500"
@@ -109,53 +160,33 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                                 </div>
                             </div>
 
-                            {/* Attack Form Inline */}
+                            {/* Attack Form Inline (Branche Attack_view) */}
                             {attackState?.vessel === v.name && (
                                 <div className="mt-2 p-2 bg-red-950/20 border border-red-900/50 rounded flex flex-col gap-2">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[10px] text-red-400 font-mono uppercase">Targeting: {attackState.type}</span>
                                         <button onClick={() => setAttackState(null)} className="text-gray-500 hover:text-white text-[10px]">✕</button>
                                     </div>
-                                    {attackState.type !== 'iem' ? (
-                                        <div className="flex gap-2">
-                                            <input 
-                                                type="number" 
-                                                placeholder="X" 
-                                                value={targetX}
-                                                onChange={e => setTargetX(e.target.value)}
-                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
-                                            />
-                                            <input 
-                                                type="number" 
-                                                placeholder="Y" 
-                                                value={targetY}
-                                                onChange={e => setTargetY(e.target.value)}
-                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className="flex gap-2">
-                                            <input 
-                                                type="number" 
-                                                placeholder="Direction X" 
-                                                value={targetX}
-                                                onChange={e => setTargetX(e.target.value)}
-                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
-                                            />
-                                            <input 
-                                                type="number" 
-                                                placeholder="Direction Y" 
-                                                value={targetY}
-                                                onChange={e => setTargetY(e.target.value)}
-                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
-                                            />
-                                        </div>
-                                    )}
+                                    <div className="flex gap-2">
+                                        <input 
+                                            type="number" 
+                                            placeholder={attackState.type === 'iem' ? "Dir X" : "X"} 
+                                            value={targetX}
+                                            onChange={e => setTargetX(e.target.value)}
+                                            className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                        />
+                                        <input 
+                                            type="number" 
+                                            placeholder={attackState.type === 'iem' ? "Dir Y" : "Y"} 
+                                            value={targetY}
+                                            onChange={e => setTargetY(e.target.value)}
+                                            className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                        />
+                                    </div>
                                     <button 
                                         onClick={() => {
                                             const dx = parseInt(targetX || '0');
                                             const dy = parseInt(targetY || '0');
-                                            
                                             let payload: any = { name: v.name, data: {} };
                                             
                                             switch(attackState.type) {
@@ -168,13 +199,14 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                                                     addLocalEffect(v.name, 'missile', dx, dy);
                                                     break;
                                                 case 'iem':
-                                                    payload.data = { type: 'fire_iem', direction: [dx, dy] }; // Normalement iem n'a peut être pas besoin de direction, mais on le garde au cas où basé sur la doc curl
+                                                    payload.data = { type: 'fire_iem', direction: [dx, dy] };
                                                     addLocalEffect(v.name, 'iem', dx, dy);
                                                     break;
                                             }
-                                            
                                             sendCommand(payload);
                                             setAttackState(null);
+                                            setTargetX('');
+                                            setTargetY('');
                                         }}
                                         className="w-full bg-red-900/50 hover:bg-red-600/80 text-white text-[10px] font-bold tracking-widest py-1 rounded border border-red-500/50 transition-all uppercase"
                                     >

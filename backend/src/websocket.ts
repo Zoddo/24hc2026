@@ -3,14 +3,19 @@ import { WebSocketServer } from 'ws';
 import log from './utils/log.ts';
 
 export default class WS extends EventEmitter {
-    public readonly ws = new WebSocket("wss://24hc26.haum.org/ws");
+    public ws = new WebSocket("wss://24hc26.haum.org/ws");
     private _heartbeat?: NodeJS.Timeout;
 
     constructor(public readonly name: string, private readonly server: WebSocketServer) {
         super();
+        this.setupEvents();
+    }
+
+    private setupEvents() {
         this.ws.onopen = () => {
             log(`[${this.name}] WebSocket connection established.`);
             this._heartbeat = setInterval(() => this.sendHeartbeat(), 30000);
+            this.emit('ws_open');
         };
 
         this.ws.onmessage = (event) => {
@@ -27,8 +32,20 @@ export default class WS extends EventEmitter {
         this.ws.onclose = (event) => {
             log(`[${this.name}] WebSocket connection closed: ${event.reason} (Code: ${event.code})`);
             if (this._heartbeat) clearInterval(this._heartbeat);
+            this.emit('ws_close', event);
             this.relaytoClients({ code: event.code, reason: event.reason }, 'ws_close');
+            if (event.code === 1006 || event.reason === 'Battle not started') { // Abnormal closure, attempt to reconnect
+                log(`[${this.name}] Attempting to reconnect...`);
+                this.reconnect();
+            }
         };
+    }
+
+    private reconnect() {
+        if (this._heartbeat) clearInterval(this._heartbeat);
+        this.ws.close();
+        this.ws = new WebSocket("wss://24hc26.haum.org/ws");
+        this.setupEvents();
     }
 
     private sendHeartbeat() {
@@ -48,7 +65,7 @@ export default class WS extends EventEmitter {
         this.relaytoClients(data, 'send');
     }
 
-    private relaytoClients(data: any, type = 'recv'): void {
+    public relaytoClients(data: any, type = 'recv'): void {
         this.server.clients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
                 client.send(JSON.stringify({
@@ -63,10 +80,7 @@ export default class WS extends EventEmitter {
 
     public shutdown() {
         if (this._heartbeat) clearInterval(this._heartbeat);
-        this.ws.close();
-
-        this.ws.addEventListener('close', () => {
-            this.removeAllListeners();
-        }, { once: true });
+        this.removeAllListeners();
+        this.ws.close(4000);
     }
 }

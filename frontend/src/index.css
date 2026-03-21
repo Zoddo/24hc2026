@@ -16,6 +16,8 @@
     animation-timing-function: ease-out;
     animation-fill-mode: forwards;
   }
+  
+  /* Animations de la branche Attack_view */
   .animate-weapon-fade {
     animation-name: weaponFade;
     animation-timing-function: ease-out;
@@ -36,6 +38,14 @@
     animation-timing-function: ease-out;
     animation-fill-mode: forwards;
   }
+
+  /* Animations de la branche main */
+  .animate-thrust-pulse {
+    animation: thrustPulse 0.5s ease-out forwards;
+  }
+  .animate-thrust-trail {
+    animation: thrustTrail 0.5s ease-out forwards;
+  }
 }
 
 @keyframes scanFade {
@@ -45,6 +55,7 @@
   100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
 }
 
+/* --- KEYFRAMES : ATTACK_VIEW --- */
 @keyframes weaponFade {
   0% { opacity: 1; }
   100% { opacity: 0; }
@@ -83,6 +94,33 @@
   0% { transform: scale(0); opacity: 1; }
   50% { opacity: 1; }
   100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* --- KEYFRAMES : MAIN --- */
+@keyframes thrustPulse {
+  0% { transform: scale(1); opacity: 1; border-color: white; }
+  100% { transform: scale(1.5); opacity: 0; border-color: #22d3ee; }
+}
+
+@keyframes thrustTrail {
+  0% { opacity: 0; transform: scaleX(0); transform-origin: right; }
+  20% { opacity: 1; transform: scaleX(1); transform-origin: right; }
+  100% { opacity: 0; transform: scaleX(0); transform-origin: right; }
+}
+
+@keyframes debris-spin-1 {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(30px, -40px) scale(0); opacity: 0; }
+}
+
+@keyframes debris-spin-2 {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-35px, 25px) scale(0); opacity: 0; }
+}
+
+@keyframes debris-spin-3 {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(0, -50px) scale(0); opacity: 0; }
 }
 
 /* Scrollbar styling for command panel */

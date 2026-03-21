@@ -32,6 +32,20 @@ export interface Vessel {
     type?: VesselType;
     owner?: string;
     scanInterval?: number; // L'intervalle de scan en ms (donné dans hello)
+    lastAction?: {
+        type: string;
+        dx: number;
+        dy: number;
+        timestamp: number;
+    };
+    lastError?: {
+        type: string;
+        timestamp: number;
+    };
+    destroyed?: {
+        reason: string;
+        timestamp: number;
+    };
 }
 
 export interface GameState {

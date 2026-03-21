@@ -10,7 +10,9 @@ import log from './utils/log.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const state = JSON.parse(await fs.readFile(`${__dirname}/../state.json`, 'utf-8'));
+const stateFile = `${__dirname}/../${process.env.STATE_FILE || 'state.json'}`;
+
+const state = JSON.parse(await fs.readFile(stateFile, 'utf-8'));
 const server = new WebSocketServer({ port: +(process.env.PORT || 8080) });
 const wsMain = new WS('main', server);
 const vessels: Vessel[] = [];
@@ -31,7 +33,7 @@ server.on('connection', (socket) => {
         if (msg.name.startsWith('vessel')) {
             const vessel = vessels.find(v => v.name === msg.name);
             if (vessel) {
-                vessel.ws.send(JSON.stringify(msg.data));
+                vessel.send(msg.data);
             }
         }
     });
@@ -44,7 +46,7 @@ server.on('connection', (socket) => {
 if (state.vessels.length === 0) {
     wsMain.send(JSON.stringify({
         "type": "start",
-        "team": "FTP",
+        "team": process.env.TEAM_NAME || "FTP",
         "vessels": [
             [7, 6, 1, 1],
             [1, 0, 4, 5],
@@ -60,7 +62,7 @@ if (state.vessels.length === 0) {
     for (const [index, vessel] of data.vessels.entries()) {
         state.vessels[index] = vessel;
     }
-    void fs.writeFile(`${__dirname}/../state.json`, JSON.stringify(state, null, 2));
+    void fs.writeFile(stateFile, JSON.stringify(state, null, 2));
 }
 
 for (const [index, token] of state.vessels.entries()) {

@@ -7,7 +7,7 @@ export const useGameWebSocket = () => {
     const [status, setStatus] = useState<ConnectionStatus>('DISCONNECTED');
     const [gameState, setGameState] = useState<GameState | null>(null);
     const wsRef = useRef<WebSocket | null>(null);
-    const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const connect = useCallback(() => {
         setStatus('CONNECTING');
@@ -60,17 +60,28 @@ export const useGameWebSocket = () => {
                     )) {
                         // Cas où l'on reçoit une position relative d'un scan (actif ou passif)
                         setGameState(prev => {
-                            if (!prev) return prev;
+                            let currentState = prev;
+                            if (!currentState) {
+                                // Fallback : on recrée un state à la volée si on a raté le 'hello'
+                                currentState = {
+                                    vessels: [{ name: data.name, hp: 100, inBattle: false, stats: [0, 0, 0, 0] }],
+                                    scannedObjects: [], logs: [], mapWidth: 1000, mapHeight: 1000, tick: 0
+                                };
+                            } else if (data.name && !currentState.vessels.find(v => v.name === data.name)) {
+                                // On ajoute le vaisseau s'il était inconnu
+                                currentState = { ...currentState, vessels: [...currentState.vessels, { name: data.name, hp: 100, inBattle: false, stats: [0, 0, 0, 0] }] };
+                            }
+
                             const scanData = data.data;
-                            if (!scanData) return prev;
+                            if (!scanData) return currentState;
                             
                             const now = Date.now();
                             // On retrouve le vaisseau pour lire son scanInterval (ou fallback par défaut de 6s)
-                            const vessel = prev.vessels.find(v => v.name === data.name);
+                            const vessel = currentState.vessels.find(v => v.name === data.name);
                             const scanInterval = vessel?.scanInterval || 6000;
 
-                            let newScannedObjects = prev.scannedObjects;
-                            let newLogs = prev.logs;
+                            let newScannedObjects = currentState.scannedObjects;
+                            let newLogs = currentState.logs;
 
                             // Nettoyage des vieux objets
                             newScannedObjects = newScannedObjects.filter(o => (now - o.timestamp < o.scanInterval));
@@ -164,18 +175,92 @@ export const useGameWebSocket = () => {
                             if (newLogs.length > 50) newLogs = newLogs.slice(-50);
 
                             return {
-                                ...prev,
+                                ...currentState,
                                 scannedObjects: newScannedObjects,
                                 logs: newLogs
+                            };
+                        });
+                    } else if (data.type === 'recv' && data.name && (data.stype === 'move_aborded' || data.data?.type === 'move_aborded')) {
+                        // Gestion de l'erreur de déplacement
+                        setGameState(prev => {
+                            if (!prev) return prev;
+                            const now = Date.now();
+                            return {
+                                ...prev,
+                                vessels: prev.vessels.map(v => 
+                                    v.name === data.name 
+                                        ? { ...v, lastError: { type: 'move_aborded', timestamp: now } }
+                                        : v
+                                ),
+                                logs: [...(prev.logs || []), {
+                                    id: `${data.name}-move-abort-${now}`,
+                                    timestamp: now,
+                                    text: `[${data.name}] ❌ Move aborted! Distance exceeds capacity or path blocked!`,
+                                    type: 'error'
+                                }]
+                            };
+                        });
+                    } else if (data.type === 'damage' && data.name && typeof data.hp === 'number') {
+                        // Gestion des degats - destruction si hp: 0
+                        setGameState(prev => {
+                            if (!prev) return prev;
+                            const now = Date.now();
+                            const isDestroyed = data.hp <= 0;
+                            return {
+                                ...prev,
+                                vessels: prev.vessels.map(v => 
+                                    v.name === data.name 
+                                        ? { 
+                                            ...v, 
+                                            hp: data.hp,
+                                            ...(isDestroyed && { destroyed: { reason: 'Vessel destroyed (hp: 0)', timestamp: now } })
+                                        }
+                                        : v
+                                ),
+                                logs: [...(prev.logs || []), {
+                                    id: `${data.name}-damage-${now}`,
+                                    timestamp: now,
+                                    text: `[${data.name}] 💥 DAMAGE! HP: ${data.hp}${isDestroyed ? ' - VESSEL DESTROYED!' : ''}`,
+                                    type: isDestroyed ? 'error' : 'warning'
+                                }]
+                            };
+                        });
+                    } else if (data.type === 'ws_close' && data.name) {
+                        // Gestion de la fermeture WebSocket = destruction du vaisseau
+                        setGameState(prev => {
+                            if (!prev) return prev;
+                            const now = Date.now();
+                            const closeReason = data.data?.reason || 'Connection closed';
+                            
+                            return {
+                                ...prev,
+                                vessels: prev.vessels.map(v => 
+                                    v.name === data.name 
+                                        ? { ...v, destroyed: { reason: closeReason, timestamp: now } }
+                                        : v
+                                ),
+                                logs: [...(prev.logs || []), {
+                                    id: `${data.name}-ws-close-${now}`,
+                                    timestamp: now,
+                                    text: `[${data.name}] 💀 WebSocket closed: ${closeReason} (Code: ${data.data?.code || 'N/A'})`,
+                                    type: 'error'
+                                }]
                             };
                         });
                     } else if (data.type === 'energy_update' && data.name && typeof data.energy === 'number') {
                         // Mise à jour de l'énergie d'un vaisseau
                         setGameState(prev => {
-                            if (!prev) return prev;
+                            let currentState = prev;
+                            if (!currentState) {
+                                // Fallback
+                                currentState = { vessels: [], scannedObjects: [], logs: [], mapWidth: 1000, mapHeight: 1000, tick: 0 };
+                            }
+                            if (!currentState.vessels.find(v => v.name === data.name)) {
+                                currentState.vessels.push({ name: data.name, hp: 100, inBattle: false, stats: [0,0,0,0], energy: data.energy });
+                            }
                             return {
-                                ...prev,
-                                vessels: prev.vessels.map(v => 
+                                ...currentState,
+                                vessels: currentState.vessels.map(v => 
                                     v.name === data.name ? { ...v, energy: data.energy } : v
                                 )
                             };
@@ -207,6 +292,33 @@ export const useGameWebSocket = () => {
     const sendCommand = useCallback((command: unknown) => {
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
             wsRef.current.send(JSON.stringify(command));
+            
+            // --- Effet visuel optimiste du mouvement ---
+            const cmd = command as any;
+            if (cmd?.data?.type === 'move' && cmd?.name && Array.isArray(cmd.data.direction)) {
+                const dx = cmd.data.direction[0] || 0;
+                const dy = cmd.data.direction[1] || 0;
+                
+                setGameState(prev => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        vessels: prev.vessels.map(v => 
+                            v.name === cmd.name 
+                                ? { ...v, lastAction: { type: 'move', dx, dy, timestamp: Date.now() } }
+                                : v
+                        ),
+                        // On glisse artificiellement tous les objets du radar en sens inverse !
+                        // C'est ce qui donnera l'illusion que le vaisseau a avancé dans la grille
+                        scannedObjects: prev.scannedObjects.map(o => 
+                            o.scannedBy === cmd.name
+                                ? { ...o, position: [o.position[0] - dx, o.position[1] - dy] as [number, number] }
+                                : o
+                        )
+                    };
+                });
+            }
+
         } else {
             console.warn('Cannot send command: WebSocket is not open.');
         }

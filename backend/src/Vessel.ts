@@ -2,11 +2,24 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 
+const Move_Lut = [15, 30, 60, 90, 120, 150, 180, 210, 255, 300];
+
+const Cost = {
+    move: 5,
+    fire_torpedo: 10,
+    drop_mine: 10,
+    fire_iem: 30,
+    fire_laser: 50,
+    scan_radar: 5,
+    broadcast: 40,
+};
+
 export default class Vessel {
     public readonly ws: WS;
     public stats: [number, number, number, number] = [0, 0, 0, 0];
     public hp = 0;
     public energy = 100;
+    public iemFrozen = false;
     public scanInterval = 10_000;
     public inBattle = false
 
@@ -20,11 +33,17 @@ export default class Vessel {
         private readonly server: WebSocketServer
     ) {
         this.ws = new WS(`vessel${id}`, server);
-        this.ws.send(JSON.stringify({
-            type: 'connect',
-            id: this.token,
-            key: this.key,
-        }));
+        this.ws.on('ws_open', () => {
+            this.ws.send(JSON.stringify({
+                type: 'connect',
+                id: this.token,
+                key: this.key,
+            }));
+        });
+        this.ws.on('ws_close', (event) => {
+            if (this.#scanInterval) clearInterval(this.#scanInterval);
+            if (['Invalid connect'].includes(event.reason)) this.dead(); // Normal closure, mark vessel as dead
+        });
 
         this.#energyInterval = setInterval(() => {
             const newEnergy = Math.min(this.energy + 4, 100);
@@ -36,6 +55,19 @@ export default class Vessel {
 
         this.ws.on('stats', this.onStats.bind(this));
         this.ws.on('start_battle', this.onStartBattle.bind(this));
+        this.ws.on('low_energy', () => {
+            this.energy = 0;
+            this.sendEnergyUpdate();
+        })
+        this.ws.on('damage', (data) => {
+            if (data.hp <= 0) this.dead();
+        });
+        this.ws.on('iem_damage', () => {
+            this.iemFrozen = true;
+            setTimeout(() => {
+                this.iemFrozen = false;
+            }, 5_000);
+        });
     }
 
     public get name() {
@@ -60,12 +92,17 @@ export default class Vessel {
 
     private onStartBattle() {
         this.inBattle = true;
+        if (this.#scanInterval) clearInterval(this.#scanInterval);
         this.scanRadar();
         this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
     }
 
     private consumeEnergy(amount: number) {
-        if (this.energy < amount) {
+        if (this.iemFrozen) {
+            log(`Vessel ${this.id} is frozen by IEM and cannot perform this action.`);
+            return false;
+        }
+        if (this.energy - 4 < amount) {
             log(`Vessel ${this.id} does not have enough energy to perform this action.`);
             return false;
         }
@@ -87,10 +124,38 @@ export default class Vessel {
         });
     }
 
+    public send(command: { type: keyof typeof Cost; direction?: number[] }) {
+        if (Cost[command.type]) {
+            let energy = Cost[command.type];
+
+            // Special rule for move command: energy cost proportional to distance
+            if (command.type === 'move' && command.direction) {
+                const dlen = command.direction.reduce((acc, val) => acc + Math.abs(val), 0);
+                const dmax = Move_Lut[this.stats[2]]!;
+                energy = Math.min(dlen/dmax * Cost['move'], Cost['move']);
+
+            }
+
+            if (!this.consumeEnergy(energy)) return;
+        }
+
+        this.ws.send(JSON.stringify(command));
+    }
+
     public scanRadar() {
         if (!this.inBattle) return; // Only scan radar during battle
-        if (!this.consumeEnergy(5)) return;
-        this.ws.send(JSON.stringify({ type: 'scan_radar' }));
+        this.send({ type: 'scan_radar' });
+    }
+
+    private dead() {
+        log(`[vessel${this.id}] Vessel has been destroyed.`);
+        clearInterval(this.#energyInterval);
+        if (this.#scanInterval) clearInterval(this.#scanInterval);
+        this.hp = 0;
+        this.energy = 0;
+
+        this.ws.relaytoClients({ type: 'damage', hp: 0 }); // Fake damange event to update clients.
+        this.sendEnergyUpdate();
     }
 
     public shutdown() {
