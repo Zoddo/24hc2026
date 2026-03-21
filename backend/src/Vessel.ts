@@ -17,6 +17,7 @@ export default class Vessel {
     public stats: [number, number, number, number] = [0, 0, 0, 0];
     public hp = 0;
     public energy = 100;
+    public iemFrozen = false;
     public scanInterval = 10_000;
     public inBattle = false
 
@@ -59,6 +60,12 @@ export default class Vessel {
         this.ws.on('damage', (data) => {
             if (data.hp <= 0) this.dead();
         });
+        this.ws.on('iem_damage', () => {
+            this.iemFrozen = true;
+            setTimeout(() => {
+                this.iemFrozen = false;
+            }, 5_000);
+        });
     }
 
     public get name() {
@@ -89,6 +96,10 @@ export default class Vessel {
     }
 
     private consumeEnergy(amount: number) {
+        if (this.iemFrozen) {
+            log(`Vessel ${this.id} is frozen by IEM and cannot perform this action.`);
+            return false;
+        }
         if (this.energy - 4 < amount) {
             log(`Vessel ${this.id} does not have enough energy to perform this action.`);
             return false;
