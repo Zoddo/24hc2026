@@ -2,6 +2,15 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 
+const Cost = {
+    move: 5, // TODO
+    fire_torpedo: 10,
+    drop_mine: 10,
+    fire_iem: 30,
+    fire_laser: 50,
+    scan_radar: 5,
+};
+
 export default class Vessel {
     public readonly ws: WS;
     public stats: [number, number, number, number] = [0, 0, 0, 0];
@@ -93,10 +102,17 @@ export default class Vessel {
         });
     }
 
+    public send(command: { type: keyof typeof Cost }) {
+        if (Cost[command.type] && !this.consumeEnergy(Cost[command.type])) {
+            return;
+        }
+
+        this.ws.send(JSON.stringify(command));
+    }
+
     public scanRadar() {
         if (!this.inBattle) return; // Only scan radar during battle
-        if (!this.consumeEnergy(5)) return;
-        this.ws.send(JSON.stringify({ type: 'scan_radar' }));
+        this.send({ type: 'scan_radar' });
     }
 
     public shutdown() {

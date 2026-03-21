@@ -31,7 +31,7 @@ server.on('connection', (socket) => {
         if (msg.name.startsWith('vessel')) {
             const vessel = vessels.find(v => v.name === msg.name);
             if (vessel) {
-                vessel.ws.send(JSON.stringify(msg.data));
+                vessel.send(msg.data);
             }
         }
     });
