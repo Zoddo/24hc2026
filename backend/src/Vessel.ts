@@ -38,6 +38,21 @@ export default class Vessel {
         this.ws.on('start_battle', this.onStartBattle.bind(this));
     }
 
+    public get name() {
+        return `vessel${this.id}`;
+    }
+
+    public get data() {
+        return {
+            name: this.name,
+            stats: this.stats,
+            hp: this.hp,
+            energy: this.energy,
+            scanInterval: this.scanInterval,
+            inBattle: this.inBattle,
+        };
+    }
+
     private onStats(data: any) {
         this.stats = data.stats;
         this.hp = data.hp;
@@ -47,17 +62,6 @@ export default class Vessel {
         this.inBattle = true;
         this.scanRadar();
         this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
-    }
-
-    public get data() {
-        return {
-            name: `vessel${this.id}`,
-            stats: this.stats,
-            hp: this.hp,
-            energy: this.energy,
-            scanInterval: this.scanInterval,
-            inBattle: this.inBattle,
-        };
     }
 
     private consumeEnergy(amount: number) {

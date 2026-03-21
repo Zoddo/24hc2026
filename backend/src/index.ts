@@ -10,8 +10,10 @@ import log from './utils/log.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const vessels: Vessel[] = [];
+const state = JSON.parse(await fs.readFile(`${__dirname}/../state.json`, 'utf-8'));
 const server = new WebSocketServer({ port: +(process.env.PORT || 8080) });
+const wsMain = new WS('main', server);
+const vessels: Vessel[] = [];
 
 server.on('connection', (socket) => {
     log('Client connected.');
@@ -22,15 +24,22 @@ server.on('connection', (socket) => {
 
     socket.on('message', (message) => {
         log(`Received message from client: ${message}`);
+        const msg = JSON.parse(message.toString());
+
+        if (msg.name === 'main') wsMain.send(JSON.stringify(msg.data));
+
+        if (msg.name.startsWith('vessel')) {
+            const vessel = vessels.find(v => v.name === msg.name);
+            if (vessel) {
+                vessel.ws.send(JSON.stringify(msg.data));
+            }
+        }
     });
 
     socket.on('close', () => {
         log('Client disconnected.');
     });
 });
-
-const wsMain = new WS('main', server);
-const state = JSON.parse(await fs.readFile(`${__dirname}/../state.json`, 'utf-8'));
 
 if (state.vessels.length === 0) {
     wsMain.send(JSON.stringify({
