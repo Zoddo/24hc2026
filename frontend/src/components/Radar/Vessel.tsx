@@ -73,6 +73,11 @@ export const Vessel: React.FC<Props> = ({ vessel, isCenter }) => {
         if (hpPercent > 20) return '#eab308'; // Jaune
         return '#ef4444'; // Rouge
     };
+    
+    // Affichage des dimensions supplémentaires (Z, W)
+    const extraDimensions = vessel.position && vessel.position.length > 2 
+        ? ` | Z: ${vessel.position[2]}${vessel.position.length > 3 ? ` | W: ${vessel.position[3]}` : ''}`
+        : '';
 
     return (
         <div
@@ -89,7 +94,7 @@ export const Vessel: React.FC<Props> = ({ vessel, isCenter }) => {
                     filter: 'grayscale(100%)'
                 })
             }}
-            title={`Name: ${vessel.name} | HP: ${vessel.hp} | Stats: [${vessel.stats.join(',')}]`}
+            title={`Name: ${vessel.name} | HP: ${vessel.hp} | Stats: [${vessel.stats.join(',')}]${extraDimensions}`}
         >
             {/* Traînée de propulseur (jet de moteur) dans le sens inverse du mouvement */}
             {hasRecentMove && (

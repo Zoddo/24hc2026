@@ -1,4 +1,4 @@
-export type Position = [number, number];
+export type Position = [number, number] | [number, number, number] | [number, number, number, number];
 
 export type VesselType = 'SCOUT' | 'FIGHTER' | 'CRUISER' | string;
 
@@ -6,10 +6,10 @@ export interface ScannedObject {
     id: string;
     scannedBy: string; // Nom du vaisseau qui a fait le scan
     what: 'vessel' | 'asteroid' | 'mine' | 'torpedo' | 'resource' | 'explosion' | string;
-    position: Position; // [dx, dy] relatif au vaisseau
+    position: Position; // [dx, dy] ou [dx, dy, dz] ou [dx, dy, dz, dw] relatif au vaisseau
     timestamp: number;  // Heure d'apparition pour gérer le fade-out
     scanInterval: number; // Temps de visibilité avant fade-out en ms
-    lastMovement?: Position; // [dx, dy] utilisé pour dessiner un vecteur de direction (flèche)
+    lastMovement?: Position; // Vecteur de déplacement (2D, 3D ou 4D)
 }
 
 export interface LogMessage {

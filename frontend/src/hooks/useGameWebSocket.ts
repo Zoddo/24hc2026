@@ -98,11 +98,19 @@ export const useGameWebSocket = () => {
                                 if (existingEnemyIndex !== -1 && movement) {
                                     // On met à jour sa position estimée sur le radar !
                                     const oldPos = newScannedObjects[existingEnemyIndex].position;
-                                    const newPos: [number, number] = [oldPos[0] + movement[0], oldPos[1] + movement[1]];
+                                    // Supporte N dimensions
+                                    const newPos = [...oldPos] as any[];
+                                    const mov = movement as any[];
+                                    newPos[0] += mov[0];
+                                    newPos[1] += mov[1];
+                                    if (mov.length > 2) newPos[2] = (newPos[2] || 0) + (mov[2] || 0);
+                                    if (mov.length > 3) newPos[3] = (newPos[3] || 0) + (mov[3] || 0);
+                                    
+                                    const posStr = `[${newPos[0]}, ${newPos[1]}${newPos[2] !== undefined ? `, ${newPos[2]}` : ''}${newPos[3] !== undefined ? `, ${newPos[3]}` : ''}]`;
                                     
                                     newScannedObjects[existingEnemyIndex] = {
                                         ...newScannedObjects[existingEnemyIndex],
-                                        position: newPos,
+                                        position: newPos as any,
                                         timestamp: now, // On reset le timer de disparition vu qu'on a une info fraîche
                                         lastMovement: movement // On sauvegarde le mouvement pour la flèche
                                     };
@@ -110,7 +118,7 @@ export const useGameWebSocket = () => {
                                     newLogs = [...newLogs, {
                                         id: moveId,
                                         timestamp: now,
-                                        text: `[${data.name}] Tracked movement of ${enemyName} to [${newPos[0]}, ${newPos[1]}]`,
+                                        text: `[${data.name}] Tracked movement of ${enemyName} to ${posStr}`,
                                         type: 'info'
                                     }];
                                 } else {
@@ -132,7 +140,7 @@ export const useGameWebSocket = () => {
                                     id: newObjId,
                                     scannedBy: data.name,
                                     what: scanData.what,
-                                    position: scanData.position as [number, number],
+                                    position: scanData.position as any, // Supporte 2D, 3D, 4D
                                     timestamp: now,
                                     scanInterval: scanData.what === 'explosion' ? 3000 : scanInterval // Explosion disparaît plus vite
                                 };
@@ -282,8 +290,9 @@ export const useGameWebSocket = () => {
             // --- Effet visuel optimiste du mouvement ---
             const cmd = command as any;
             if (cmd?.data?.type === 'move' && cmd?.name && Array.isArray(cmd.data.direction)) {
-                const dx = cmd.data.direction[0] || 0;
-                const dy = cmd.data.direction[1] || 0;
+                const direction = cmd.data.direction as number[]; // Supporte 2D, 3D, 4D
+                const dx = direction[0] || 0;
+                const dy = direction[1] || 0;
                 
                 setGameState(prev => {
                     if (!prev) return prev;
@@ -296,11 +305,16 @@ export const useGameWebSocket = () => {
                         ),
                         // On glisse artificiellement tous les objets du radar en sens inverse !
                         // C'est ce qui donnera l'illusion que le vaisseau a avancé dans la grille
-                        scannedObjects: prev.scannedObjects.map(o => 
-                            o.scannedBy === cmd.name
-                                ? { ...o, position: [o.position[0] - dx, o.position[1] - dy] as [number, number] }
-                                : o
-                        )
+                        scannedObjects: prev.scannedObjects.map(o => {
+                            if (o.scannedBy !== cmd.name) return o;
+                            // Supporte N dimensions
+                            const newPos = [...o.position] as any;
+                            newPos[0] -= dx;
+                            newPos[1] -= dy;
+                            if (direction.length > 2) newPos[2] = (newPos[2] || 0) - (direction[2] || 0);
+                            if (direction.length > 3) newPos[3] = (newPos[3] || 0) - (direction[3] || 0);
+                            return { ...o, position: newPos };
+                        })
                     };
                 });
             }
