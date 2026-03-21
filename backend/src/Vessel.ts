@@ -35,7 +35,7 @@ export default class Vessel {
 
     #energyInterval: NodeJS.Timeout;
     #scanInterval?: NodeJS.Timeout;
-    #resourceChargeInterval?: NodeJS.Timeout;
+    #resourceChargeInterval: NodeJS.Timeout[] = [];
 
     constructor(
         public readonly id: number,
@@ -69,7 +69,8 @@ export default class Vessel {
             }
         });
         this.ws.on('resource_depleted', () => {
-            if (this.#resourceChargeInterval) clearTimeout(this.#resourceChargeInterval);
+            const interval = this.#resourceChargeInterval.pop();
+            if (interval) clearInterval(interval);
         });
         this.ws.on('low_energy', () => {
             this.energy = 0;
@@ -118,7 +119,7 @@ export default class Vessel {
         // If we go on a resource, add 20 energy per second
         if (objects.find(o => o.what === 'resource')) {
             this.addEnergy(20);
-            this.#resourceChargeInterval = setTimeout(() => this.addEnergy(20), 1000);
+            this.#resourceChargeInterval.push(setInterval(() => this.addEnergy(20), 1000));
         }
 
         // Update radar position of self vessel on move, to reduce radar scan delay effect
