@@ -115,6 +115,7 @@ export default class Vessel {
     private onStats(data: any) {
         this.stats = data.stats;
         this.hp = data.hp;
+        if (data.hp <= 0) this.dead();
     }
 
     private onStartBattle() {
