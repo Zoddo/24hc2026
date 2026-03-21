@@ -1,38 +1,59 @@
+import { promises as fs } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 import { WebSocketServer } from 'ws';
+
 import WS from './websocket.ts';
 import Vessel from './Vessel.ts';
+import log from './utils/log.ts';
 
-const server = new WebSocketServer({ port: 8080 });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const vessels: Vessel[] = [];
+const server = new WebSocketServer({ port: +(process.env.PORT || 8080) });
 
 server.on('connection', (socket) => {
-    console.log('Client connected.');
+    log('Client connected.');
     socket.send(JSON.stringify({
         type: 'hello',
-        vessels: [
-            vessel1.data,
-            vessel2.data,
-        ],
+        vessels: vessels.map(v => v.data),
      }));
 
     socket.on('message', (message) => {
-        console.log('Received message from client:', message);
+        log(`Received message from client: ${message}`);
     });
 
     socket.on('close', () => {
-        console.log('Client disconnected.');
+        log('Client disconnected.');
     });
 });
 
-/*const wsMain = new WS('main', server);
-wsMain.send(JSON.stringify({
-    "type": "start",
-    "team": "FTP",
-    "vessels": [
-        [7, 6, 1, 1],
-        [1, 0, 4, 5],
-    ],
-}));
-wsMain.once('new_vessels', () => {wsMain.ws.close()});*/
+const wsMain = new WS('main', server);
+const state = JSON.parse(await fs.readFile(`${__dirname}/../state.json`, 'utf-8'));
 
-const vessel1 = new Vessel(1, 'FTP:1:SWsSU', server);
-const vessel2 = new Vessel(2, 'FTP:2:bxzJe', server);
+if (state.vessels.length === 0) {
+    wsMain.send(JSON.stringify({
+        "type": "start",
+        "team": "FTP",
+        "vessels": [
+            [7, 6, 1, 1],
+            [1, 0, 4, 5],
+        ],
+        "key": state.key,
+    }));
+
+    // Ugly ack to wait for vessels data
+    const data = await new Promise((resolve) => {
+        wsMain.on('new_vessels', resolve);
+    }) as { vessels: string[] };
+
+    for (const [index, vessel] of data.vessels.entries()) {
+        state.vessels[index] = vessel;
+    }
+    void fs.writeFile(`${__dirname}/../state.json`, JSON.stringify(state, null, 2));
+}
+
+for (const [index, token] of state.vessels.entries()) {
+    vessels[index] = new Vessel(index + 1, state.key, token, server);
+}

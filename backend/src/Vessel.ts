@@ -1,14 +1,21 @@
 import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
+import log from './utils/log.ts';
 
 export default class Vessel {
     public readonly ws: WS;
     public stats: [number, number, number, number] = [0, 0, 0, 0];
     public hp = 0;
+    public energy = 100;
+    public scanInterval = 10_000;
     public inBattle = false
+
+    #energyInterval: NodeJS.Timeout;
+    #scanInterval?: NodeJS.Timeout;
 
     constructor(
         public readonly id: number,
+        private readonly key: string,
         private readonly token: string,
         private readonly server: WebSocketServer
     ) {
@@ -16,10 +23,19 @@ export default class Vessel {
         this.ws.send(JSON.stringify({
             type: 'connect',
             id: this.token,
+            key: this.key,
         }));
 
-        this.ws.on('stats', (data) => this.onStats(data));
-        this.ws.on('start_battle', () => { this.inBattle = true; });
+        this.#energyInterval = setInterval(() => {
+            const newEnergy = Math.min(this.energy + 4, 100);
+            if (newEnergy !== this.energy) {
+                this.energy = newEnergy;
+                this.sendEnergyUpdate();
+            }
+        }, 1000);
+
+        this.ws.on('stats', this.onStats.bind(this));
+        this.ws.on('start_battle', this.onStartBattle.bind(this));
     }
 
     private onStats(data: any) {
@@ -27,12 +43,55 @@ export default class Vessel {
         this.hp = data.hp;
     }
 
+    private onStartBattle() {
+        this.inBattle = true;
+        this.scanRadar();
+        this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
+    }
+
     public get data() {
         return {
             name: `vessel${this.id}`,
             stats: this.stats,
             hp: this.hp,
+            energy: this.energy,
+            scanInterval: this.scanInterval,
             inBattle: this.inBattle,
         };
+    }
+
+    private consumeEnergy(amount: number) {
+        if (this.energy < amount) {
+            log(`Vessel ${this.id} does not have enough energy to perform this action.`);
+            return false;
+        }
+        this.energy -= amount;
+        this.sendEnergyUpdate();
+        return true;
+    }
+
+    private sendEnergyUpdate() {
+        log(`[vessel${this.id}] Energy updated: ${this.energy}`);
+        this.server.clients.forEach((client) => {
+            if (client.readyState === WebSocket.OPEN) {
+                client.send(JSON.stringify({
+                    name: `vessel${this.id}`,
+                    type: 'energy_update',
+                    energy: this.energy,
+                }));
+            }
+        });
+    }
+
+    public scanRadar() {
+        if (!this.inBattle) return; // Only scan radar during battle
+        if (!this.consumeEnergy(5)) return;
+        this.ws.send(JSON.stringify({ type: 'scan_radar' }));
+    }
+
+    public shutdown() {
+        clearInterval(this.#energyInterval);
+        if (this.#scanInterval) clearInterval(this.#scanInterval);
+        this.ws.shutdown();
     }
 }

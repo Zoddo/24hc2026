@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { WebSocketServer } from 'ws';
+import log from './utils/log.ts';
 
 export default class WS extends EventEmitter {
     public readonly ws = new WebSocket("wss://24hc26.haum.org/ws");
@@ -8,23 +9,23 @@ export default class WS extends EventEmitter {
     constructor(public readonly name: string, private readonly server: WebSocketServer) {
         super();
         this.ws.onopen = () => {
-            console.log(`[${this.name}] WebSocket connection established.`);
+            log(`[${this.name}] WebSocket connection established.`);
             this._heartbeat = setInterval(() => this.sendHeartbeat(), 30000);
         };
 
         this.ws.onmessage = (event) => {
-            console.log(`[${this.name}] Received message:`, event.data);
+            log(`[${this.name}] Received message:`, event.data);
             const data = JSON.parse(event.data);
             this.emit(data.type, data);
             this.relaytoClients(data);
         };
 
         this.ws.onerror = (error) => {
-            console.error(`[${this.name}] WebSocket error:`, error);
+            log(`[${this.name}] WebSocket error:`, error);
         };
 
         this.ws.onclose = (event) => {
-            console.log(`[${this.name}] WebSocket connection closed: ${event.reason} (Code: ${event.code})`);
+            log(`[${this.name}] WebSocket connection closed: ${event.reason} (Code: ${event.code})`);
             if (this._heartbeat) clearInterval(this._heartbeat);
         };
     }
@@ -41,7 +42,7 @@ export default class WS extends EventEmitter {
             return;
         }
 
-        console.log(`[${this.name}] Sending message:`, data);
+        log(`[${this.name}] Sending message:`, data);
         this.ws.send(data);
         this.relaytoClients(data, 'send');
     }
@@ -52,9 +53,19 @@ export default class WS extends EventEmitter {
                 client.send(JSON.stringify({
                     name: this.name,
                     type,
+                    stype: data.type,
                     data,
                 }));
             }
         });
+    }
+
+    public shutdown() {
+        if (this._heartbeat) clearInterval(this._heartbeat);
+        this.ws.close();
+
+        this.ws.addEventListener('close', () => {
+            this.removeAllListeners();
+        }, { once: true });
     }
 }
