@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { GameState, ConnectionStatus, ScannedObject } from '../types/game.types';
 
-const WS_URL = 'ws://10.118.173.143:8080/';
+// const WS_URL = 'ws://10.118.173.143:8080/';
+const WS_URL = 'ws://localhost:8080/';
 
 export const useGameWebSocket = () => {
     const [status, setStatus] = useState<ConnectionStatus>('DISCONNECTED');
