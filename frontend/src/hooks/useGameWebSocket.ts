@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { GameState, ConnectionStatus } from '../types/game.types';
+import { GameState, ConnectionStatus, ScannedObject } from '../types/game.types';
 
 const WS_URL = 'ws://10.118.173.143:8080/';
 
@@ -158,8 +158,15 @@ export const useGameWebSocket = () => {
                                     newLogs = [...newLogs, {
                                         id: `${newObjId}-log`,
                                         timestamp: now,
-                                        text: `[${data.name}] Explosion detected at relative [${scanData.position.join(', ')}]`,
+                                        text: `[${data.name}] 💥 Explosion detected at relative [${scanData.position.join(', ')}]`,
                                         type: 'error'
+                                    }];
+                                } else if (scanData.what === 'mine') {
+                                    newLogs = [...newLogs, {
+                                        id: `${newObjId}-log`,
+                                        timestamp: now,
+                                        text: `[${data.name}] 💣 Mine detected at relative [${scanData.position.join(', ')}]`,
+                                        type: 'warning'
                                     }];
                                 } else if (['laser', 'missile', 'iem'].includes(scanData.what)) {
                                     newLogs = [...newLogs, {

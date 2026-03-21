@@ -23,8 +23,13 @@
     animation-timing-function: ease-out;
     animation-fill-mode: forwards;
   }
-  .animate-shockwave {
-    animation-name: shockwave;
+  .animate-mine-armed {
+    animation-name: mineArmed;
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: forwards;
+  }
+  .animate-explosion {
+    animation-name: explosionBlast;
     animation-timing-function: ease-out;
     animation-fill-mode: forwards;
   }
@@ -61,9 +66,16 @@
   100% { opacity: 0; }
 }
 
-@keyframes shockwave {
-  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; border-width: 6px; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; border-width: 1px; }
+@keyframes mineArmed {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0.3; border-width: 3px; }
+  50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; border-width: 2px; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; border-width: 2px; }
+}
+
+@keyframes explosionBlast {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+  60% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
 
 @keyframes missileFly {

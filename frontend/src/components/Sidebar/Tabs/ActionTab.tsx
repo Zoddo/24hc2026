@@ -17,6 +17,9 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
 
     // State issu de main
     const [moveVectors, setMoveVectors] = useState<Record<string, [number, number]>>({});
+    
+    // State pour les mines
+    const [mineDelays, setMineDelays] = useState<Record<string, number>>({});
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
@@ -50,6 +53,19 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                 direction: vec
             }
         });
+    };
+
+    const handleDropMine = (vesselName: string) => {
+        const delay = mineDelays[vesselName] ?? 3.0;
+        sendCommand({
+            name: vesselName,
+            data: {
+                type: "drop_mine",
+                delay: delay
+            }
+        });
+        // Ajouter une visualisation locale de la mine posée
+        addLocalEffect(vesselName, 'mine', 0, 0);
     };
 
     return (
@@ -156,6 +172,28 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                                         title="IEM"
                                     >
                                         IEM
+                                    </button>
+                                </div>
+                                
+                                {/* Panneau des Mines */}
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-gray-500 font-mono w-10">MINE:</span>
+                                    <input 
+                                        type="number" 
+                                        step="0.1"
+                                        min="0"
+                                        value={mineDelays[v.name] ?? 3.0}
+                                        onChange={e => setMineDelays(prev => ({ ...prev, [v.name]: parseFloat(e.target.value) || 0 }))}
+                                        placeholder="delay (s)"
+                                        className="w-20 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-yellow-500 transition-colors" 
+                                        title="Armement delay en secondes"
+                                    />
+                                    <button 
+                                        onClick={() => handleDropMine(v.name)}
+                                        className="flex-1 bg-yellow-950/40 hover:bg-yellow-900/80 text-yellow-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-yellow-800/50 hover:border-yellow-500"
+                                        title="Poser une mine (10 NRG)"
+                                    >
+                                        DROP
                                     </button>
                                 </div>
                             </div>
