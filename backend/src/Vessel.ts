@@ -2,8 +2,10 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 
+const Move_Lut = [15, 30, 60, 90, 120, 150, 180, 210, 255, 300];
+
 const Cost = {
-    move: 5, // TODO
+    move: 5,
     fire_torpedo: 10,
     drop_mine: 10,
     fire_iem: 30,
@@ -122,9 +124,19 @@ export default class Vessel {
         });
     }
 
-    public send(command: { type: keyof typeof Cost }) {
-        if (Cost[command.type] && !this.consumeEnergy(Cost[command.type])) {
-            return;
+    public send(command: { type: keyof typeof Cost; direction?: number[] }) {
+        if (Cost[command.type]) {
+            let energy = Cost[command.type];
+
+            // Special rule for move command: energy cost proportional to distance
+            if (command.type === 'move' && command.direction) {
+                const dlen = command.direction.reduce((acc, val) => acc + Math.abs(val), 0);
+                const dmax = Move_Lut[this.stats[2]]!;
+                energy = Math.min(dlen/dmax * Cost['move'], Cost['move']);
+
+            }
+
+            if (!this.consumeEnergy(energy)) return;
         }
 
         this.ws.send(JSON.stringify(command));
