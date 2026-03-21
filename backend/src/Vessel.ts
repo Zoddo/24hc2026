@@ -97,7 +97,7 @@ export default class Vessel {
             name: this.name,
             stats: this.stats,
             hp: this.hp,
-            energy: this.energy,
+            energy: Math.round(this.energy * 100) / 100,
             scanInterval: this.scanInterval,
             inBattle: this.inBattle,
         };
@@ -165,13 +165,14 @@ export default class Vessel {
     }
 
     private sendEnergyUpdate() {
-        log(`[vessel${this.id}] Energy updated: ${this.energy}`);
+        const energy = Math.round(this.energy * 100) / 100;
+        log(`[vessel${this.id}] Energy updated: ${energy}`);
         this.server.clients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
                 client.send(JSON.stringify({
                     name: `vessel${this.id}`,
                     type: 'energy_update',
-                    energy: this.energy,
+                    energy,
                 }));
             }
         });
