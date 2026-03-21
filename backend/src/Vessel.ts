@@ -2,7 +2,7 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 
-type RadarResult = {
+export type RadarResult = {
     what: string;
     position: [number, number, number, number];
 }
@@ -28,7 +28,7 @@ export default class Vessel {
     public scanInterval = 10_000;
     public inBattle = false;
 
-    private radar: RadarResult[];
+    public radar: RadarResult[];
     private radar_new: RadarResult[];
 
     #energyInterval: NodeJS.Timeout;
