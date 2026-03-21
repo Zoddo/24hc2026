@@ -9,9 +9,10 @@ type TabType = 'LOGS' | 'CHAT' | 'ACTION' | null;
 interface Props {
     gameState: GameState | null;
     sendCommand: (cmd: unknown) => void;
+    addLocalEffect: (vesselName: string, type: string, dx: number, dy: number) => void;
 }
 
-export const Sidebar: React.FC<Props> = ({ gameState, sendCommand }) => {
+export const Sidebar: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect }) => {
     // Commence sans volet ouvert pour voir toute la map par défaut, 
     // ou mets 'ACTION' si tu veux qu'il soit ouvert d'office.
     const [activeTab, setActiveTab] = useState<TabType>(null);
@@ -28,7 +29,7 @@ export const Sidebar: React.FC<Props> = ({ gameState, sendCommand }) => {
             >
                 {activeTab === 'LOGS' && <LogsTab gameState={gameState} />}
                 {activeTab === 'CHAT' && <ChatTab />}
-                {activeTab === 'ACTION' && <ActionTab gameState={gameState} sendCommand={sendCommand} />}
+                {activeTab === 'ACTION' && <ActionTab gameState={gameState} sendCommand={sendCommand} addLocalEffect={addLocalEffect} />}
             </div>
 
             {/* Barre de boutons des volets (à l'extrême droite) */}

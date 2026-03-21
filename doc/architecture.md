@@ -1,47 +1,27 @@
-# Architecture du projet "Space Ants"
+# Vue d'ensemble de l'Architecture (24h du Code 2026 - Spacebattle)
 
-## Vue d'ensemble Technologique
-Ce projet implémente l'interface de visualisation et de commandement pour des batailles de flottes spatiales programmées. 
-Il se compose de deux grandes parties distinctes :
+Ce repository (`24hc2026`) contient un projet Full-Stack (Node.js / React) qui fait l'interface avec le moteur de jeu Spacebattle distant en Python (ou en local via `repo_vm`). L'application est entièrement conteneurisée via Docker.
 
-1. **Frontend (Interface React)**
-   - **Framework:** React + Vite.js.
-   - **Langage:** TypeScript (strict).
-   - **Style:** Tailwind CSS (thème Sci-Fi / Cyberpunk).
-   - **Rôle:** Afficher l'état du jeu (Radar torique torique, Dashboard, Logs) et envoyer des commandes. Il n'intègre pas la logique du jeu, mais parse les messages WebSocket via un custom Hook robuste.
+## Organisation des dossiers
 
-2. **Backend (Proxy Node.js)**
-   - **Technologie:** Node.js pur avec le module `ws`.
-   - **Rôle:** Se connecte au vrai serveur de jeu (`wss://24hc26.haum.org/ws`) et relaye les informations vers une connexion locale pour le Frontend (ex: `ws://10.118.173.143:8080/` ou `localhost:8080`).
-   - Gère le ping / heartbeat automatiquement.
+- `/backend/` : Serveur Node.js (TypeScript) intermédiaire.
+  - **Rôle principal** : Sert de proxy entre le moteur de jeu Spacebattle (`wss://24hc26.haum.org/ws`) et les clients Frontend (`ws://<ip>:8080/`).
+  - **Fonctionnalités clés** :
+    - Gestion autonome de l'état des vaisseaux (instances de `Vessel`).
+    - Simulation des cycles de régénération d'énergie (+4/sec, max 100).
+    - Déclenchement automatique des commandes (ex: `scan_radar`).
+    - Relai des messages (websocket) aux clients connectés pour affichage.
+- `/frontend/` : Application React (Vite / TypeScript / Tailwind CSS).
+  - **Rôle principal** : Visualisation en temps réel de la bataille, tableau de bord, logs et positionnement relatif (radar).
+  - **Fonctionnalités clés** :
+    - Interface utilisateur divisée en composants (Dashboard, Sidebar, RadarView).
+    - Gestion complexe de l'état asynchrone WebSocket via le hook custom `useGameWebSocket.ts`.
+    - Interprétation des scans actifs et passifs (tracking vectoriel et positionnel).
+- `/doc/` : Documentation technique d'auto-référence pour l'IA et les développeurs.
+- `/docker-compose.yml` : Orchestration permettant de lancer simultanément Backend et Frontend dans un environnement isolé.
 
-3. **Infrastructure (Docker)**
-   - **Outil:** `docker-compose.yml`.
-   - **Rôle:** Lance le backend (port 5000 / 8080) et le frontend (port 3000) dans des conteneurs isolés, permettant le hot-reload React en développement.
+## Architecture Technologique
 
-## Organisation des Dossiers
-```text
-/
-├── backend/
-│   ├── src/
-│   │   ├── index.ts        # Point d'entrée, configure le WS Serveur local (8080)
-│   │   ├── websocket.ts    # Classe WS proxy pour communiquer avec le serveur maître
-│   │   └── Vessel.ts       # Représente la connexion d'un vaisseau sur le proxy
-│   └── Dockerfile          # Image Node locale
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/     # Composants d'interface (Dashboard, Radar, Sidebar)
-│   │   ├── hooks/          # Logique métier pure React (ex: useGameWebSocket.ts)
-│   │   ├── types/          # Contrats TypeScript (game.types.ts)
-│   │   └── utils/          # Fonctions pures, calculs toriques (coordinates.ts)
-│   └── Dockerfile          # Image Vite locale
-│
-├── doc/                    # Documentation technique
-└── docker-compose.yml      # Orchestration
-```
-
-## Principes de Conception Frontend (Strictes)
-- **Séparation des Responsabilités:** Les composants React ne font que de l'UI. Le parsing JSON, le socket handling et le tracking (mouvements passifs / scans actifs) se trouvent dans `/hooks/useGameWebSocket.ts`.
-- **Un Composant = Un Fichier:** Pas de composants monolithiques.
-- **Typage Fort:** Tous les événements et l'état global sont dans `types/game.types.ts`.
+- **Backend** : Node.js (v20+), TypeScript natif (`ts-node` ou compilé), librairie `ws`.
+- **Frontend** : React 18, Vite, Tailwind CSS pour le style rapide, TypeScript pour la robustesse.
+- **Protocoles** : WebSockets purs (`ws://` / `wss://`). Le backend agit de façon duale : **Client WS** (vers le serveur du HAUM) et **Serveur WS** (pour le Frontend React).

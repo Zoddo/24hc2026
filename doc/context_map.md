@@ -1,30 +1,39 @@
-# Carte de Contexte Rapide (Context Map)
+# Map du Contexte (Aide-mémoire IA)
 
-Ce document sert de référence rapide pour savoir "où toucher" lorsqu'on veut modifier une fonctionnalité sans relire toute l'architecture.
+Ce fichier sert de point d'entrée rapide pour l'agent IA afin de savoir immédiatement "où coder quoi" sans avoir à relire toute la base de code.
 
-## 1. Fichiers Stratégiques Frontend
+## 🛠 Backend (Node.js) - "La Logique Serveur & Comportements"
 
-| Fichier | Responsabilité Principale | Quand le modifier ? |
-|---------|---------------------------|---------------------|
-| `/frontend/src/types/game.types.ts` | Contrats et types d'objets (Vessel, GameState, ScannedObject). | Ajouter un attribut reçu par le serveur (ex: `cooldown`). |
-| `/frontend/src/hooks/useGameWebSocket.ts` | **Cœur Logique.** Gère la connexion locale et le calcul de la state (`setGameState`). Parse les JSON des scans. | Nouveau message reçu ? Nouveau comportement de radar ? Un vaisseau ne s'affiche pas ? **C'est ici.** |
-| `/frontend/src/components/Dashboard/Dashboard.tsx` | Layout principal. Affiche une grille de `RadarView`. | Changer la disposition globale des fenêtres. |
-| `/frontend/src/components/Radar/RadarView.tsx` | Composant Radar. Affiche un vaisseau et *ses* objets scannés. Gère le fond torique. | Stylisation du radar, affichage de l'énergie. |
-| `/frontend/src/components/Radar/Vessel.tsx` | Affiche l'icône / style du vaisseau local. | Changer l'icône, animer le centre du radar. |
-| `/frontend/src/components/Radar/ScannedItem.tsx` | Affiche un ennemi, un astéroïde ou une explosion sur le radar. | Ajouter la flèche directionnelle (`lastMovement`), changer la couleur d'une explosion. |
-| `/frontend/src/components/Sidebar/Tabs/LogsTab.tsx` | UI pour les logs (`GameState.logs`). | Formater les logs en couleur. |
-| `/frontend/src/utils/coordinates.ts` | Logique d'univers torique et positionnement relatif (CSS left/top/transform). | Fixer un bug d'affichage où un objet ne wrap pas correctement sur les bords. |
+- **`backend/src/index.ts`** : Le chef d'orchestre. 
+  - Gère l'initialisation du WS server local (port 8080).
+  - Lit `state.json` (attention à la modification de ce fichier).
+  - Associe chaque vaisseau distant à un contrôleur `Vessel`.
+- **`backend/src/websocket.ts`** : Le proxy WS.
+  - Ouvre la connexion vers `wss://24hc26.haum.org/ws`.
+  - Effectue un `relaytoClients()` pour pousser chaque message vers le frontend.
+- **`backend/src/Vessel.ts`** : **CRITIQUE pour l'intelligence artificielle du jeu**.
+  - Encapsule les statistiques d'un vaisseau : `hp`, `stats`, et SURTOUT l'`energy`.
+  - Gère sa boucle interne (ex: le regénérateur d'énergie `setInterval` et les `scan_radar` automatiques si `inBattle === true`).
+  - 👉 **Action** : Si tu dois coder un comportement automatique (fuir, tirer, se déplacer), c'est dans ce fichier qu'il faut écouter les events et appeler `this.ws.send(...)` tout en amputant le coût en énergie avec `this.consumeEnergy(x)`.
 
-## 2. Fichiers Stratégiques Backend Proxy
+## 🎨 Frontend (React) - "L'Interface Visuelle et l'État Global"
 
-| Fichier | Responsabilité Principale | Quand le modifier ? |
-|---------|---------------------------|---------------------|
-| `/backend/src/websocket.ts` | Proxifie le serveur de jeu. Maintient un ping. | Si le socket se déconnecte, si on veut filtrer des events avant de les envoyer au frontend. |
-| `/backend/src/Vessel.ts` | Instancie une connexion WS par vaisseau (avec son token). | Ajouter un nouveau vaisseau de l'équipe, gérer les initial stats. |
+- **`frontend/src/hooks/useGameWebSocket.ts`** : **CRITIQUE pour le tracking UI**.
+  - Point d'accumulation de tous les flux reçus. C'est le cerveau visuel.
+  - Déduit l'état global (`GameState`). 
+  - Calcule la prédiction radar des vaisseaux lors des scans passifs (ajoute le vecteur `movement` à l'ancienne `position`).
+  - Capture et propage le vecteur de direction des attaques (lasers, missiles) via la propriété `vector` du payload actif vers `lastMovement`.
+  - 👉 **Action** : Si tu dois afficher une nouvelle information sur le radar ou parser une nouvelle donnée du moteur, c'est ce reducer qu'il faut modifier.
+- **`frontend/src/components/Radar/RadarView.tsx`** :
+  - Composant responsable du rendu 2D de l'espace. Il s'appuie sur `ScannedItem` pour les objets et explosions, et sur `Vessel` pour l'affichage de notre flotte.
+- **`frontend/src/types/game.types.ts`** :
+  - Définitions TypeScript strictes. Toute modification dans les payloads reçus ou dans le state frontend doit être typée ici (`Vessel`, `ScannedObject`, types de `what`).
 
-## 3. Flux Rapide de Debug
+## 🔧 Workflow express : Comment implémenter une nouvelle fonctionnalité ?
 
-**Cas : Un nouvel événement "bonus_pickup" a été ajouté par le serveur de jeu.**
-1. Ajouter `'bonus_pickup'` au type `what` dans `ScannedObject` (dans `game.types.ts`).
-2. Mettre à jour `useGameWebSocket.ts` (section `data.type === 'recv'`) pour parser cet event, générer une clé d'objet, et l'ajouter au `prev.scannedObjects`.
-3. Mettre à jour `ScannedItem.tsx` pour afficher un icône spécifique (ex: une étoile dorée) si `obj.what === 'bonus_pickup'`.
+1. **Ajouter un comportement de tir autonome** : 
+   - Modifie `Vessel.ts` (Backend) pour parser le retour de `scan_radar`. S'il y a un ennemi, utiliser `this.ws.send({ type: 'shoot', ... })`.
+2. **Afficher une nouvelle arme ou effet visuel** :
+   - Modifie `game.types.ts` (Frontend) pour supporter l'arme.
+   - Modifie `useGameWebSocket.ts` (Frontend) pour associer une durée de visibilité (scanInterval).
+   - Ajuste `ScannedItem.tsx` pour l'icône/la couleur de cette arme.

@@ -7,7 +7,7 @@ tools: ['vscode', 'read', 'edit', 'execute']
 
 # 🧠 Protocole de Mémoire (CRITIQUE)
 Avant toute action ou génération de code, tu DOIS :
-1. **Lire le dossier `/doc`** à la racine pour synchroniser ton contexte avec l'architecture actuelle (`architecture.md`, `context_map.md`, etc.).
+1. **Lire le dossier `/doc` et `/doc_vm`** à la racine pour synchroniser ton contexte avec l'architecture actuelle (`architecture.md`, `context_map.md`, etc.).
 2. **Utiliser `context_map.md`** comme source de vérité pour localiser les fichiers concernés et respecter la séparation des responsabilités.
 3. **Mettre à jour la documentation** dans `/doc` immédiatement après chaque modification structurelle (ajout de hook, nouveau composant, changement de contrat API) pour garantir la continuité des prochaines sessions.
 

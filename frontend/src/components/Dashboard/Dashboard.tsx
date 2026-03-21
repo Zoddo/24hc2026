@@ -6,7 +6,7 @@ import { Sidebar } from '../Sidebar/Sidebar';
 
 export const Dashboard: React.FC = () => {
     // La logique WebSocket est séparée de l'UI grâce à ce hook
-    const { status, gameState, sendCommand } = useGameWebSocket();
+    const { status, gameState, sendCommand, addLocalEffect } = useGameWebSocket();
 
     // Détermine le format de la grille en fonction du nombre de vaisseaux (1 à 6)
     const getGridClass = (count: number) => {
@@ -54,7 +54,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             {/* Sidebar Coulissante à Droite dans le flex layout */}
-            <Sidebar gameState={gameState} sendCommand={sendCommand} />
+            <Sidebar gameState={gameState} sendCommand={sendCommand} addLocalEffect={addLocalEffect} />
             
         </div>
     );

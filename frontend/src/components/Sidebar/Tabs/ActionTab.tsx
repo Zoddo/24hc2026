@@ -4,10 +4,14 @@ import { GameState } from '../../../types/game.types';
 interface Props {
     gameState: GameState | null;
     sendCommand: (cmd: unknown) => void;
+    addLocalEffect: (vesselName: string, type: string, dx: number, dy: number) => void;
 }
 
-export const ActionTab: React.FC<Props> = ({ gameState, sendCommand }) => {
+export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect }) => {
     const [commandStr, setCommandStr] = useState('');
+    const [attackState, setAttackState] = useState<{vessel: string, type: 'normal' | 'missile' | 'iem'} | null>(null);
+    const [targetX, setTargetX] = useState('');
+    const [targetY, setTargetY] = useState('');
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
@@ -80,10 +84,104 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand }) => {
                                 <button className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
                                     Move
                                 </button>
-                                <button className="flex-1 bg-red-950/40 hover:bg-red-900/80 text-red-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-red-800/50 hover:border-red-500">
-                                    Attack
-                                </button>
+                                <div className="flex-1 flex gap-1">
+                                    <button 
+                                        onClick={() => setAttackState({vessel: v.name, type: 'normal'})}
+                                        className="flex-1 bg-red-950/40 hover:bg-red-900/80 text-red-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-red-800/50 hover:border-red-500"
+                                        title="Normal Attack"
+                                    >
+                                        NRM
+                                    </button>
+                                    <button 
+                                        onClick={() => setAttackState({vessel: v.name, type: 'missile'})}
+                                        className="flex-1 bg-orange-950/40 hover:bg-orange-900/80 text-orange-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-orange-800/50 hover:border-orange-500"
+                                        title="Missile"
+                                    >
+                                        MSL
+                                    </button>
+                                    <button 
+                                        onClick={() => setAttackState({vessel: v.name, type: 'iem'})}
+                                        className="flex-1 bg-purple-950/40 hover:bg-purple-900/80 text-purple-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-purple-800/50 hover:border-purple-500"
+                                        title="IEM"
+                                    >
+                                        IEM
+                                    </button>
+                                </div>
                             </div>
+
+                            {/* Attack Form Inline */}
+                            {attackState?.vessel === v.name && (
+                                <div className="mt-2 p-2 bg-red-950/20 border border-red-900/50 rounded flex flex-col gap-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[10px] text-red-400 font-mono uppercase">Targeting: {attackState.type}</span>
+                                        <button onClick={() => setAttackState(null)} className="text-gray-500 hover:text-white text-[10px]">✕</button>
+                                    </div>
+                                    {attackState.type !== 'iem' ? (
+                                        <div className="flex gap-2">
+                                            <input 
+                                                type="number" 
+                                                placeholder="X" 
+                                                value={targetX}
+                                                onChange={e => setTargetX(e.target.value)}
+                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                            />
+                                            <input 
+                                                type="number" 
+                                                placeholder="Y" 
+                                                value={targetY}
+                                                onChange={e => setTargetY(e.target.value)}
+                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div className="flex gap-2">
+                                            <input 
+                                                type="number" 
+                                                placeholder="Direction X" 
+                                                value={targetX}
+                                                onChange={e => setTargetX(e.target.value)}
+                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                            />
+                                            <input 
+                                                type="number" 
+                                                placeholder="Direction Y" 
+                                                value={targetY}
+                                                onChange={e => setTargetY(e.target.value)}
+                                                className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                            />
+                                        </div>
+                                    )}
+                                    <button 
+                                        onClick={() => {
+                                            const dx = parseInt(targetX || '0');
+                                            const dy = parseInt(targetY || '0');
+                                            
+                                            let payload: any = { name: v.name, data: {} };
+                                            
+                                            switch(attackState.type) {
+                                                case 'normal':
+                                                    payload.data = { type: 'fire_laser', direction: [dx, dy] };
+                                                    addLocalEffect(v.name, 'laser', dx, dy);
+                                                    break;
+                                                case 'missile':
+                                                    payload.data = { type: 'fire_torpedo', direction: [dx, dy] };
+                                                    addLocalEffect(v.name, 'missile', dx, dy);
+                                                    break;
+                                                case 'iem':
+                                                    payload.data = { type: 'fire_iem', direction: [dx, dy] }; // Normalement iem n'a peut être pas besoin de direction, mais on le garde au cas où basé sur la doc curl
+                                                    addLocalEffect(v.name, 'iem', dx, dy);
+                                                    break;
+                                            }
+                                            
+                                            sendCommand(payload);
+                                            setAttackState(null);
+                                        }}
+                                        className="w-full bg-red-900/50 hover:bg-red-600/80 text-white text-[10px] font-bold tracking-widest py-1 rounded border border-red-500/50 transition-all uppercase"
+                                    >
+                                        FIRE
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     ))
                 )}
