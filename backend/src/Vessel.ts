@@ -20,11 +20,16 @@ export default class Vessel {
         private readonly server: WebSocketServer
     ) {
         this.ws = new WS(`vessel${id}`, server);
-        this.ws.send(JSON.stringify({
-            type: 'connect',
-            id: this.token,
-            key: this.key,
-        }));
+        this.ws.on('ws_open', () => {
+            this.ws.send(JSON.stringify({
+                type: 'connect',
+                id: this.token,
+                key: this.key,
+            }));
+        });
+        this.ws.on('ws_close', () => {
+            if (this.#scanInterval) clearInterval(this.#scanInterval);
+        });
 
         this.#energyInterval = setInterval(() => {
             const newEnergy = Math.min(this.energy + 4, 100);
@@ -60,6 +65,7 @@ export default class Vessel {
 
     private onStartBattle() {
         this.inBattle = true;
+        if (this.#scanInterval) clearInterval(this.#scanInterval);
         this.scanRadar();
         this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
     }
