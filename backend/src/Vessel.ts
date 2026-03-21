@@ -239,6 +239,31 @@ export default class Vessel {
         return this.send({ type: 'fire_iem', direction });
     }
 
+    public move(direction: Position) {
+        if (!this.inBattle) return;
+        this.send({ type: 'move', direction });
+    }
+
+    public fireTorpedo(direction: Position) {
+        if (!this.inBattle) return;
+        this.send({ type: 'fire_torpedo', direction });
+    }
+
+    public dropMine(delay: number) {
+        if (!this.inBattle) return;
+        this.send({ type: 'drop_mine', delay });
+    }
+
+    public fireLaser(direction: Position) {
+        if (!this.inBattle) return;
+        this.send({ type: 'fire_laser', direction });
+    }
+
+    public fireIEM(direction: Position) {
+        if (!this.inBattle) return;
+        this.send({ type: 'fire_iem', direction });
+    }
+
     public scanRadar() {
         if (!this.send({ type: 'scan_radar' })) return false;
         this.radar_new = [];
@@ -252,6 +277,16 @@ export default class Vessel {
 
     public autodestruction() {
         return this.send({ type: 'autodestruction' });
+    }
+
+    public broadcast(message: string) {
+        if (!this.inBattle) return;
+        this.send({ type: 'broadcast', message });
+    }
+
+    public autodestruction() {
+        if (!this.inBattle) return;
+        this.send({ type: 'autodestruction' });
     }
 
     private dead() {
