@@ -2,6 +2,11 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 
+type RadarResult = {
+    what: string;
+    position: [number, number, number, number];
+}
+
 const Move_Lut = [15, 30, 60, 90, 120, 150, 180, 210, 255, 300];
 
 const Cost = {
@@ -21,7 +26,10 @@ export default class Vessel {
     public energy = 100;
     public iemFrozen = false;
     public scanInterval = 10_000;
-    public inBattle = false
+    public inBattle = false;
+
+    private radar: RadarResult[];
+    private radar_new: RadarResult[];
 
     #energyInterval: NodeJS.Timeout;
     #scanInterval?: NodeJS.Timeout;
@@ -45,6 +53,8 @@ export default class Vessel {
             if (['Invalid connect'].includes(event.reason)) this.dead(); // Normal closure, mark vessel as dead
         });
 
+        this.radar = this.radar_new = [];
+
         this.#energyInterval = setInterval(() => {
             const newEnergy = Math.min(this.energy + 4, 100);
             if (newEnergy !== this.energy) {
@@ -55,6 +65,7 @@ export default class Vessel {
 
         this.ws.on('stats', this.onStats.bind(this));
         this.ws.on('start_battle', this.onStartBattle.bind(this));
+        this.ws.on('active_scan', (data) => this.radar_new.push(data.results));
         this.ws.on('low_energy', () => {
             this.energy = 0;
             this.sendEnergyUpdate();
@@ -145,6 +156,8 @@ export default class Vessel {
     public scanRadar() {
         if (!this.inBattle) return; // Only scan radar during battle
         this.send({ type: 'scan_radar' });
+        this.radar_new = [];
+        setTimeout(() => { this.radar = this.radar_new; }, 500);
     }
 
     private dead() {
