@@ -206,60 +206,62 @@ export default class Vessel {
 
             }
 
-            if (!this.consumeEnergy(energy)) return;
+            if (!this.consumeEnergy(energy)) return false;
         }
 
         this.ws.send(JSON.stringify(command));
+        return true;
     }
 
     public move(direction: Position) {
-        if (!this.inBattle) return;
+        if (!this.inBattle) return false;
         for (const pos of hypervoxelsLine([0, 0], direction)) {
             console.log(pos);
             const objects = this.radar.filter(o => o.position.join() === pos.join());
             if (objects.find(o => ['asteroid', 'mine'].includes(o.what))) {
                 log(`Move blocked by ${objects.map(o => o.what).join(', ')} at position [${pos.join(', ')}]`);
-                return;
+                return false;
             }
         }
-        this.send({ type: 'move', direction });
+        return this.send({ type: 'move', direction });
     }
 
     public fireTorpedo(direction: Position) {
-        if (!this.inBattle) return;
-        this.send({ type: 'fire_torpedo', direction });
+        if (!this.inBattle) return false;
+        return this.send({ type: 'fire_torpedo', direction });
     }
 
     public dropMine(delay: number) {
-        if (!this.inBattle) return;
-        this.send({ type: 'drop_mine', delay });
+        if (!this.inBattle) return false;
+        return this.send({ type: 'drop_mine', delay });
     }
 
     public fireLaser(direction: Position) {
-        if (!this.inBattle) return;
-        this.send({ type: 'fire_laser', direction });
+        if (!this.inBattle) return false;
+        return this.send({ type: 'fire_laser', direction });
     }
 
     public fireIEM(direction: Position) {
-        if (!this.inBattle) return;
-        this.send({ type: 'fire_iem', direction });
+        if (!this.inBattle) return false;
+        return this.send({ type: 'fire_iem', direction });
     }
 
     public scanRadar() {
-        if (!this.inBattle) return; // Only scan radar during battle
-        this.send({ type: 'scan_radar' });
+        if (!this.inBattle) return false; // Only scan radar during battle
+        if (!this.send({ type: 'scan_radar' })) return false;
         this.radar_new = [];
         setTimeout(() => { this.radar = this.radar_new; }, 500);
+        return true;
     }
 
     public broadcast(message: string) {
-        if (!this.inBattle) return;
-        this.send({ type: 'broadcast', message });
+        if (!this.inBattle) return false;
+        return this.send({ type: 'broadcast', message });
     }
 
     public autodestruction() {
-        if (!this.inBattle) return;
-        this.send({ type: 'autodestruction' });
+        if (!this.inBattle) return false;
+        return this.send({ type: 'autodestruction' });
     }
 
     private dead() {
