@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { WebSocketServer } from 'ws';
 
 import WS from './websocket.ts';
-import Vessel from './Vessel.ts';
+import AutoVessel from './AutoVessel.ts';
 import log from './utils/log.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -15,7 +15,7 @@ const stateFile = `${__dirname}/../${process.env.STATE_FILE || 'state.json'}`;
 const state = JSON.parse(await fs.readFile(stateFile, 'utf-8'));
 const server = new WebSocketServer({ port: +(process.env.PORT || 8080) });
 const wsMain = new WS('main', server);
-const vessels: Vessel[] = [];
+const vessels: AutoVessel[] = [];
 
 server.on('connection', (socket) => {
     log('Client connected.');
@@ -65,7 +65,7 @@ if (state.vessels.length === 0) {
 }
 
 for (const [index, token] of state.vessels.entries()) {
-    vessels[index] = new Vessel(index + 1, state.key, token, server);
+    vessels[index] = new AutoVessel(index + 1, state.key, token, server);
 }
 
 process.on('SIGINT', shutdown);
