@@ -14,6 +14,7 @@
 
 import Vessel from '../Vessel.ts';
 import log from '../utils/log.ts';
+import * as actionLog from './actionLog.ts';
 import { State, Position, Target } from './types.ts';
 import { CONFIG, COST } from './config.ts';
 import { dist, getClosestTarget } from './utils.ts';
@@ -99,6 +100,7 @@ export default class IronFortress {
                         this.lastScanTime = now;
                         this.phaseChangeTime = now;
                         this.scanMovePhase = 'MOVE_WAIT';  // ⏳ Attendre les résultats
+                        actionLog.logScan();  // 📝 Log l'action scan
                         log(`[IronFortress] 📡 SCAN radar (energy: ${this.vessel.energy})`);
                         return;  // Exit - attendre les données
                     }

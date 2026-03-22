@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import WS from './websocket.ts';
 import log from './utils/log.ts';
 import { hypervoxelsLine } from './utils/vector.ts';
+import * as actionLog from './champions/actionLog.ts';
 
 export type Position = [number, number, number];
 
@@ -122,8 +123,8 @@ export default class Vessel {
     private onStartBattle() {
         this.inBattle = true;
         if (this.#scanInterval) clearInterval(this.#scanInterval);
-        this.scanRadar();
-        this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
+        // this.scanRadar();
+        // this.#scanInterval = setInterval(this.scanRadar.bind(this), this.scanInterval);
 
         // Démarrer l'IA attachée si elle existe
         if (this.ai) {
@@ -223,30 +224,55 @@ export default class Vessel {
             const objects = this.radar.filter(o => o.position.join() === pos.join());
             if (objects.find(o => ['asteroid', 'mine'].includes(o.what))) {
                 log(`Move blocked by ${objects.map(o => o.what).join(', ')} at position [${pos.join(', ')}]`);
+                // Log le mouvement échoué
+                actionLog.logMoveFailed(direction as [number, number, number], 'collision');
                 return false;
             }
         }
-        return this.send({ type: 'move', direction });
+        const success = this.send({ type: 'move', direction });
+        if (success) {
+            actionLog.logMove(direction as [number, number, number]);
+        } else {
+            // Log le mouvement échoué si l'envoi échoue aussi
+            actionLog.logMoveFailed(direction as [number, number, number], 'send_failed');
+        }
+        return success;
     }
 
     public fireTorpedo(direction: Position) {
         if (!this.inBattle) return false;
-        return this.send({ type: 'fire_torpedo', direction });
+        const success = this.send({ type: 'fire_torpedo', direction });
+        if (success) {
+            actionLog.logTorpedo(direction as [number, number, number]);
+        }
+        return success;
     }
 
     public dropMine(delay: number) {
         if (!this.inBattle) return false;
-        return this.send({ type: 'drop_mine', delay });
+        const success = this.send({ type: 'drop_mine', delay });
+        if (success) {
+            actionLog.logMine(delay);
+        }
+        return success;
     }
 
     public fireLaser(direction: Position) {
         if (!this.inBattle) return false;
-        return this.send({ type: 'fire_laser', direction });
+        const success = this.send({ type: 'fire_laser', direction });
+        if (success) {
+            actionLog.logLaser(direction as [number, number, number]);
+        }
+        return success;
     }
 
     public fireIEM(direction: Position) {
         if (!this.inBattle) return false;
-        return this.send({ type: 'fire_iem', direction });
+        const success = this.send({ type: 'fire_iem', direction });
+        if (success) {
+            actionLog.logIEM(direction as [number, number, number]);
+        }
+        return success;
     }
 
     public scanRadar() {
