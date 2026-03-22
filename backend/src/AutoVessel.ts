@@ -63,7 +63,7 @@ export default class AutoVessel extends Vessel {
             this.hitStreak++;
             if (data.hp <= 0) this.stopAI();
         });
-        this.ws.on('win', () => this.stopAI());
+        this.ws.on('won', () => this.stopAI());
         this.ws.on('end', () => this.stopAI());
     }
 

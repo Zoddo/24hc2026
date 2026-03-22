@@ -87,7 +87,7 @@ export default class Vessel {
                 this.iemFrozen = false;
             }, 5_000);
         });
-        this.ws.on('win', () => this.endBattle());
+        this.ws.on('won', () => this.endBattle());
         this.ws.on('end', () => this.endBattle());
     }
 
