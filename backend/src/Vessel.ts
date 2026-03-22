@@ -3,7 +3,7 @@ import WS from './websocket.ts';
 import log from './utils/log.ts';
 import { hypervoxelsLine } from './utils/vector.ts';
 
-export type Position = [number, number];
+export type Position = [number, number, number];
 
 export type RadarResult = {
     what: string;
@@ -135,10 +135,7 @@ export default class Vessel {
         this.radar = this.radar.map(r => {
             return {
                 what: r.what,
-                position: [
-                    r.position[0] + movement[0],
-                    r.position[1] + movement[1],
-                ] as Position,
+                position: r.position.map((x, i) => x + movement[i]!) as Position,
             };
         });
     }
