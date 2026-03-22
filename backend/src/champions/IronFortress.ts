@@ -202,14 +202,15 @@ export default class IronFortress {
     // ══════════════════════════════════════════════════════════
 
     /**
-     * Calcule une direction d'évasion rapide
+     * Calcule une direction d'évasion rapide en 3D
      */
     private moveAwayFromPos(enemyDir: Position, force: number): Position {
         const d = dist(enemyDir);
-        if (d === 0) return [0, 0];
+        if (d === 0) return [0, 0, 0];
         const nx = -enemyDir[0] / d;
         const ny = -enemyDir[1] / d;
+        const nz = -enemyDir[2] / d;
         const reducedForce = Math.max(force * 0.6, 8);
-        return [nx * reducedForce, ny * reducedForce];
+        return [nx * reducedForce, ny * reducedForce, nz * reducedForce];
     }
 }
