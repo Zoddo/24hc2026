@@ -1,64 +1,75 @@
 import { EventEmitter } from 'node:events';
-import { WebSocketServer } from 'ws';
+import WebSocket, { WebSocketServer } from 'ws';
 import log from './utils/log.ts';
 
 export default class WS extends EventEmitter {
-    public ws = new WebSocket("wss://24hc26.haum.org/ws");
+    public ws: WebSocket;
     private _heartbeat?: NodeJS.Timeout;
 
     constructor(public readonly name: string, private readonly server: WebSocketServer) {
         super();
-        this.setupEvents();
+        this.ws = this.createSocket();
     }
 
-    private setupEvents() {
-        this.ws.onopen = () => {
+    private createSocket(): WebSocket {
+        const ws = new WebSocket("wss://24hc26.haum.org/ws");
+
+        ws.on('open', () => {
             log(`[${this.name}] WebSocket connection established.`);
+            if (this._heartbeat) clearInterval(this._heartbeat);
             this._heartbeat = setInterval(() => this.sendHeartbeat(), 30000);
             this.emit('ws_open');
-        };
+        });
 
-        this.ws.onmessage = (event) => {
-            log(`[${this.name}] Received message:`, event.data);
-            const data = JSON.parse(event.data);
+        ws.on('message', (raw) => {
+            const msg = raw.toString();
+            log(`[${this.name}] Received message:`, msg);
+            const data = JSON.parse(msg);
             this.emit(data.type, data);
             this.relaytoClients(data);
-        };
+        });
 
-        this.ws.onerror = (error) => {
+        ws.on('error', (error) => {
             log(`[${this.name}] WebSocket error:`, error);
-        };
+        });
 
-        this.ws.onclose = (event) => {
-            log(`[${this.name}] WebSocket connection closed: ${event.reason} (Code: ${event.code})`);
+        ws.on('close', (code: number, reason: Buffer) => {
+            const reasonStr = reason.toString();
+            log(`[${this.name}] WebSocket connection closed: ${reasonStr} (Code: ${code})`);
             if (this._heartbeat) clearInterval(this._heartbeat);
-            this.emit('ws_close', event);
-            this.relaytoClients({ code: event.code, reason: event.reason }, 'ws_close');
-            if (event.code === 1006 || event.reason === 'Battle not started') { // Abnormal closure, attempt to reconnect
+            this.emit('ws_close', { code, reason: reasonStr });
+            this.relaytoClients({ code, reason: reasonStr }, 'ws_close');
+            // Only reconnect if this is still the active socket
+            if (ws !== this.ws) return;
+            if (code === 1006 || reasonStr === 'Battle not started') {
                 log(`[${this.name}] Attempting to reconnect...`);
                 this.reconnect();
             }
-        };
+        });
+
+        return ws;
     }
 
     private reconnect() {
         if (this._heartbeat) clearInterval(this._heartbeat);
-        this.ws.close();
-        this.ws = new WebSocket("wss://24hc26.haum.org/ws");
-        this.setupEvents();
+        // Remove all listeners from old socket to prevent ghost callbacks
+        this.ws.removeAllListeners();
+        this.ws.terminate();
+        this.ws = this.createSocket();
     }
 
     private sendHeartbeat() {
-        this.send(JSON.stringify({ type: 'ping' }));
+        if (this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: 'ping' }));
+        }
     }
 
-    public send(data: string | ArrayBufferLike | Blob | ArrayBufferView): void {
-        if (this.ws.readyState !== WebSocket.OPEN) {
-            this.ws.addEventListener('open', () => {
-                this.send(data);
-            }, { once: true });
+    public send(data: string): void {
+        if (this.ws.readyState === WebSocket.CONNECTING) {
+            this.ws.once('open', () => this.send(data));
             return;
         }
+        if (this.ws.readyState !== WebSocket.OPEN) return;
 
         log(`[${this.name}] Sending message:`, data);
         this.ws.send(data);
@@ -81,6 +92,7 @@ export default class WS extends EventEmitter {
     public shutdown() {
         if (this._heartbeat) clearInterval(this._heartbeat);
         this.removeAllListeners();
+        this.ws.removeAllListeners();
         this.ws.close(4000);
     }
 }
