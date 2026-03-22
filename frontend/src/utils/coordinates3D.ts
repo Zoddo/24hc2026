@@ -103,28 +103,28 @@ export const calculateDepth = (x: number, y: number, z: number): number => {
 };
 
 /**
- * Applique une rotation 3D à un point autour des axes Y et Z
- * rotY: rotation autour de l'axe Y (en radians)
- * rotZ: rotation autour de l'axe Z (en radians)
+ * Applique une rotation 3D à un point autour des axes X et Y
+ * rotX: rotation autour de l'axe X (en radians) - contrôle haut/bas
+ * rotY: rotation autour de l'axe Y (en radians) - contrôle gauche/droite
  */
 export const rotate3D = (
     x: number,
     y: number,
     z: number,
-    rotY: number,
-    rotZ: number
+    rotX: number,
+    rotY: number
 ): [number, number, number] => {
-    // Rotation autour de l'axe Y (horizontal)
+    // Rotation autour de l'axe X (pitch - bascule haut/bas)
+    const cosX = Math.cos(rotX);
+    const sinX = Math.sin(rotX);
+    const y1 = y * cosX - z * sinX;
+    const z1 = y * sinX + z * cosX;
+
+    // Rotation autour de l'axe Y (yaw - rotation gauche/droite)
     const cosY = Math.cos(rotY);
     const sinY = Math.sin(rotY);
-    const x1 = x * cosY + z * sinY;
-    const z1 = -x * sinY + z * cosY;
+    const x2 = x * cosY + z1 * sinY;
+    const z2 = -x * sinY + z1 * cosY;
 
-    // Rotation autour de l'axe Z (vertical)
-    const cosZ = Math.cos(rotZ);
-    const sinZ = Math.sin(rotZ);
-    const x2 = x1 * cosZ - y * sinZ;
-    const y2 = x1 * sinZ + y * cosZ;
-
-    return [x2, y2, z1];
+    return [x2, y1, z2];
 };

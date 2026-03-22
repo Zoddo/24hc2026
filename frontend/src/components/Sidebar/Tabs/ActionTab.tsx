@@ -104,16 +104,25 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                         No vessels detected.
                     </div>
                 ) : (
-                    gameState.vessels.map(v => (
-                        <div key={v.name} className={`bg-black/60 border rounded-lg p-3 flex flex-col gap-2 transition-colors ${v.inBattle ? 'border-red-900/40 hover:border-red-500/60 shadow-[inset_0_0_10px_rgba(239,68,68,0.1)]' : 'border-cyan-900/40 hover:border-cyan-500/60'}`}>
+                    gameState.vessels.map(v => {
+                        const isVesselDead = v.destroyed !== undefined || v.hp <= 0;
+                        return (
+                        <div key={v.name} className={`bg-black/60 border rounded-lg p-3 flex flex-col gap-2 transition-colors ${isVesselDead ? 'border-gray-700/40 opacity-50' : v.inBattle ? 'border-red-900/40 hover:border-red-500/60 shadow-[inset_0_0_10px_rgba(239,68,68,0.1)]' : 'border-cyan-900/40 hover:border-cyan-500/60'}`}>
                             <div className="flex justify-between items-center border-b border-gray-800 pb-2">
                                 <span className="text-cyan-300 font-bold text-sm tracking-wider flex items-center gap-2">
                                     {v.name}
-                                    {v.inBattle && <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" title="In Battle!" />}
+                                    {isVesselDead ? <span className="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse" title="Vessel destroyed!" /> : v.inBattle && <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" title="In Battle!" />}
                                 </span>
-                                {v.type && <span className="text-[10px] uppercase text-gray-400 bg-gray-900 border border-gray-700 px-2 py-0.5 rounded">{v.type}</span>}
+                                {isVesselDead ? <span className="text-[10px] uppercase text-red-600 bg-red-950 border border-red-700 px-2 py-0.5 rounded font-bold">DESTROYED</span> : v.type && <span className="text-[10px] uppercase text-gray-400 bg-gray-900 border border-gray-700 px-2 py-0.5 rounded">{v.type}</span>}
                             </div>
                             
+                            {isVesselDead ? (
+                                <div className="bg-red-950/30 border border-red-900/50 rounded p-3 text-center">
+                                    <div className="text-red-500 font-mono text-sm font-bold">▼ VESSEL DESTROYED ▼</div>
+                                    <div className="text-red-600 font-mono text-xs mt-1">{v.destroyed?.reason || 'Lost contact'}</div>
+                                </div>
+                            ) : (
+                                <>
                             {/* Statistiques H.A.S.R */}
                             <div className="grid grid-cols-4 gap-1 mt-1">
                                 <div className="flex flex-col items-center bg-gray-900/50 rounded py-1 border border-gray-800/80">
@@ -295,9 +304,12 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                                         FIRE
                                     </button>
                                 </div>
+                                )}
+                            </>
                             )}
                         </div>
-                    ))
+                    );
+                    })
                 )}
             </div>
 

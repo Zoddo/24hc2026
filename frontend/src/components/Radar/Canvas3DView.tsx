@@ -34,7 +34,7 @@ export const Canvas3DView: React.FC<Props> = ({
     const containerRef = useRef<HTMLDivElement>(null);
     const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
     const [userZoom, setUserZoom] = useState<number>(1);
-    const [rotation, setRotation] = useState({ y: 0.5, z: 0.3 }); // Y = horizontal, Z = vertical
+    const [rotation, setRotation] = useState({ x: 0, y: 0.5 }); // X = haut/bas, Y = gauche/droite
     const [isDragging, setIsDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
@@ -79,8 +79,8 @@ export const Canvas3DView: React.FC<Props> = ({
         
         // Mise à jour lisse de la rotation
         setRotation(prev => ({
-            y: prev.y + dx * 0.01,  // Rotation horizontale (autour axe Y)
-            z: prev.z + dy * 0.01   // Rotation verticale (autour axe Z)
+            x: prev.x + dy * 0.015,  // Rotation autour axe X (haut/bas mouvement souris)
+            y: prev.y + dx * 0.015   // Rotation autour axe Y (gauche/droite mouvement souris)
         }));
         setDragStart({ x: e.clientX, y: e.clientY }); // Update drag start pour continuité
     };
@@ -93,8 +93,8 @@ export const Canvas3DView: React.FC<Props> = ({
     const sortedObjects = useMemo(() => {
         return [...scannedObjects].sort((a, b) => {
             // Appliquer la rotation avant le calcul de profondeur
-            const [xa, ya, za] = rotate3D(a.position3D[0], a.position3D[1], a.position3D[2], rotation.y, rotation.z);
-            const [xb, yb, zb] = rotate3D(b.position3D[0], b.position3D[1], b.position3D[2], rotation.y, rotation.z);
+            const [xa, ya, za] = rotate3D(a.position3D[0], a.position3D[1], a.position3D[2], rotation.x, rotation.y);
+            const [xb, yb, zb] = rotate3D(b.position3D[0], b.position3D[1], b.position3D[2], rotation.x, rotation.y);
             
             const depthA = calculateDepth(xa, ya, za);
             const depthB = calculateDepth(xb, yb, zb);
@@ -153,8 +153,8 @@ export const Canvas3DView: React.FC<Props> = ({
                 obj.position3D[0],
                 obj.position3D[1],
                 obj.position3D[2],
-                rotation.y,
-                rotation.z
+                rotation.x,
+                rotation.y
             );
 
             const [screenX, screenY] = project3DToIsometric(
@@ -198,14 +198,12 @@ export const Canvas3DView: React.FC<Props> = ({
 
             // Dessiner un vecteur de mouvement si présent
             if (obj.lastMovement3D) {
-                // Appliquer la rotation au vecteur de mouvement également
-                const [rotatedMoveX, rotatedMoveY, rotatedMoveZ] = rotate3D(
+                // Le vecteur est déjà roté (à partir des positions rotées)
+                const [rotatedMoveX, rotatedMoveY, rotatedMoveZ] = [
                     rotatedX + obj.lastMovement3D[0],
                     rotatedY + obj.lastMovement3D[1],
-                    rotatedZ + obj.lastMovement3D[2],
-                    0, // Pas de rotation supplémentaire pour le vecteur (déjà roté)
-                    0
-                );
+                    rotatedZ + obj.lastMovement3D[2]
+                ];
 
                 const [endX, endY] = project3DToIsometric(
                     rotatedMoveX,
@@ -251,15 +249,18 @@ export const Canvas3DView: React.FC<Props> = ({
         ctx.font = '10px monospace';
         ctx.textAlign = 'left';
         ctx.fillText(
-            `[0, 0, 0] @ Zoom: ${userZoom.toFixed(2)}x | Objects: ${scannedObjects.length} | Rot: [${rotation.y.toFixed(2)}, ${rotation.z.toFixed(2)}]`,
+            `[0, 0, 0] @ Zoom: ${userZoom.toFixed(2)}x | Objects: ${scannedObjects.length} | Rot: [${rotation.x.toFixed(2)}, ${rotation.y.toFixed(2)}]`,
             10,
             20
         );
 
     }, [dimensions, scannedObjects, sortedObjects, userZoom, rotation, vessel.name, tick]);
 
+    const isVesselDead = vessel.destroyed !== undefined || vessel.hp <= 0;
+
     const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
         if (isDragging) return; // Ignorer les clics si en train de faire tourner
+        if (isVesselDead) return; // Ignorer les clics si le vaisseau est mort
 
         if (!canvasRef.current || !onSelectTarget) return;
         const rect = canvasRef.current.getBoundingClientRect();
@@ -278,8 +279,8 @@ export const Canvas3DView: React.FC<Props> = ({
                 obj.position3D[0],
                 obj.position3D[1],
                 obj.position3D[2],
-                rotation.y,
-                rotation.z
+                rotation.x,
+                rotation.y
             );
 
             const [screenX, screenY] = project3DToIsometric(
@@ -332,6 +333,24 @@ export const Canvas3DView: React.FC<Props> = ({
                 <div>Right-click: Rotate</div>
                 <div>Click: Move | Shift+Click: Attack</div>
             </div>
+
+            {/* Écran de mort du vaisseau */}
+            {isVesselDead && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 backdrop-blur-sm">
+                    <div className="text-center">
+                        <div className="text-red-600 font-mono text-6xl font-bold mb-4 animate-pulse" 
+                             style={{ textShadow: '0 0 20px rgba(220, 38, 38, 0.8)' }}>
+                            ▲ YOU DEAD ▲
+                        </div>
+                        <div className="text-red-500 font-mono text-sm tracking-widest">
+                            {vessel.destroyed?.reason || `Vessel destroyed at ${vessel.destroyed?.timestamp}`}
+                        </div>
+                        <div className="mt-6 text-cyan-400 font-mono text-xs animate-pulse">
+                            [ AWAITING RESPAWN... ]
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
