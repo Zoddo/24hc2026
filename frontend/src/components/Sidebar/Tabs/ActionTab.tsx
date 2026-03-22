@@ -157,38 +157,42 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                             {/* Actions Panel */}
                             <div className="flex flex-col gap-2 mt-2 border-t border-gray-800/50 pt-3">
                                 {/* Panneau de Déplacement (Fusion main) */}
-                                <div className="flex flex-col gap-2">
+                                <div className="flex flex-col gap-1.5">
                                     <span className="text-[10px] text-gray-500 font-mono">MOVE 3D:</span>
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex gap-1 flex-1">
-                                            <input 
-                                                type="number" 
-                                                value={moveVectors[v.name]?.[0] ?? 0}
-                                                onChange={e => handleMoveChange(v.name, 0, parseInt(e.target.value))}
-                                                placeholder="dx"
-                                                className="flex-1 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
-                                                title="X axis"
-                                            />
-                                            <input 
-                                                type="number" 
-                                                value={moveVectors[v.name]?.[1] ?? 0}
-                                                onChange={e => handleMoveChange(v.name, 1, parseInt(e.target.value))}
-                                                placeholder="dy"
-                                                className="flex-1 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
-                                                title="Y axis"
-                                            />
-                                            <input 
-                                                type="number" 
-                                                value={moveVectors[v.name]?.[2] ?? 0}
-                                                onChange={e => handleMoveChange(v.name, 2, parseInt(e.target.value))}
-                                                placeholder="dz"
-                                                className="flex-1 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
-                                                title="Z axis (depth)"
-                                            />
-                                        </div>
+                                    <div className="flex items-stretch gap-1">
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[0] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 0, parseInt(e.target.value))}
+                                            placeholder="X"
+                                            className="w-10 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded py-0.5 px-1 outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" 
+                                            title="X axis"
+                                            min="-999"
+                                            max="999"
+                                        />
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[1] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 1, parseInt(e.target.value))}
+                                            placeholder="Y"
+                                            className="w-10 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded py-0.5 px-1 outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" 
+                                            title="Y axis"
+                                            min="-999"
+                                            max="999"
+                                        />
+                                        <input 
+                                            type="number" 
+                                            value={moveVectors[v.name]?.[2] ?? 0}
+                                            onChange={e => handleMoveChange(v.name, 2, parseInt(e.target.value))}
+                                            placeholder="Z"
+                                            className="w-10 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded py-0.5 px-1 outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" 
+                                            title="Z axis (depth)"
+                                            min="-999"
+                                            max="999"
+                                        />
                                         <button 
                                             onClick={() => handleSendMove(v.name)}
-                                            className="bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest px-3 py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
+                                            className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500 whitespace-nowrap">
                                             GO
                                         </button>
                                     </div>
