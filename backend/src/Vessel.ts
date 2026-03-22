@@ -70,6 +70,7 @@ export default class Vessel {
                 this.onSelfMove(data.movement);
             }
         });
+        this.ws.on('resource_fullcharge', () => this.addEnergy(100));
         this.ws.on('resource_depleted', () => {
             const interval = this.#resourceChargeInterval.pop();
             if (interval) clearInterval(interval);
