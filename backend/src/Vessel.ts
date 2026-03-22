@@ -134,10 +134,11 @@ export default class Vessel {
         }
 
         // Update radar position of self vessel on move, to reduce radar scan delay effect
+        // Radar positions are relative: when we move by M, objects shift by -M relative to us
         this.radar = this.radar.map(r => {
             return {
                 what: r.what,
-                position: r.position.map((x, i) => x + movement[i]!) as Position,
+                position: r.position.map((x, i) => x - movement[i]!) as Position,
             };
         });
     }
