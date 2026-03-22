@@ -4,35 +4,116 @@ import { GameState, ConnectionStatus, ScannedObject } from '../types/game.types'
 // const WS_URL = 'ws://10.118.173.143:8080/';
 const WS_URL = 'ws://10.118.173.143:8080/';
 
+interface ReconnectState {
+    attemptCount: number;
+    nextDelay: number;
+}
+
 export const useGameWebSocket = () => {
     const [status, setStatus] = useState<ConnectionStatus>('DISCONNECTED');
     const [gameState, setGameState] = useState<GameState | null>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const timeoutIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const lastMessageTimeRef = useRef<number>(Date.now());
+    
+    const reconnectStateRef = useRef<ReconnectState>({
+        attemptCount: 0,
+        nextDelay: 1000
+    });
+
+    // Configuration
+    const HEARTBEAT_INTERVAL = 30000; // 30 secondes
+    const MESSAGE_TIMEOUT = 60000; // 60 secondes
+    const MAX_RECONNECT_ATTEMPTS = 10;
+    const MAX_BACKOFF_DELAY = 60000; // 60 secondes
 
     const connect = useCallback(() => {
+        console.log('🔌 Attempting to connect to WebSocket...');
         setStatus('CONNECTING');
         try {
             const ws = new WebSocket(WS_URL);
 
-            ws.onopen = () => setStatus('CONNECTED');
-            
-            ws.onclose = () => {
-                setStatus('DISCONNECTED');
-                // Auto-reconnect after 3 seconds
-                reconnectTimeoutRef.current = setTimeout(() => connect(), 3000);
+            ws.onopen = () => {
+                console.log('✅ WebSocket connected successfully');
+                setStatus('CONNECTED');
+                lastMessageTimeRef.current = Date.now();
+                reconnectStateRef.current.attemptCount = 0;
+                reconnectStateRef.current.nextDelay = 1000;
+
+                // Démarrer heartbeat
+                if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
+                heartbeatIntervalRef.current = setInterval(() => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: 'ping', timestamp: Date.now() }));
+                        console.log('💓 Sending heartbeat...');
+                    }
+                }, HEARTBEAT_INTERVAL);
+
+                // Démarrer timeout pour détecter les connexions mortes
+                if (timeoutIntervalRef.current) clearInterval(timeoutIntervalRef.current);
+                timeoutIntervalRef.current = setInterval(() => {
+                    const timeSinceLastMessage = Date.now() - lastMessageTimeRef.current;
+                    if (timeSinceLastMessage > MESSAGE_TIMEOUT) {
+                        console.warn(`⏱️ Timeout! No message received in ${timeSinceLastMessage}ms`);
+                        ws.close(1000, 'Timeout detected');
+                    }
+                }, MESSAGE_TIMEOUT);
             };
             
-            ws.onerror = () => {
+            ws.onclose = () => {
+                console.log('🔌 WebSocket closed');
+                setStatus('DISCONNECTED');
+                
+                // Nettoyer les intervalles
+                if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
+                if (timeoutIntervalRef.current) clearInterval(timeoutIntervalRef.current);
+                
+                // Tenter de se reconnecter
+                const { attemptCount, nextDelay } = reconnectStateRef.current;
+                
+                if (attemptCount >= MAX_RECONNECT_ATTEMPTS) {
+                    console.error(`❌ Max reconnection attempts reached (${MAX_RECONNECT_ATTEMPTS})`);
+                    setStatus('ERROR');
+                    setGameState(prev => prev ? {
+                        ...prev,
+                        logs: [...(prev.logs || []), {
+                            id: `error-max-reconnect-${Date.now()}`,
+                            timestamp: Date.now(),
+                            text: '❌ Max reconnection attempts reached. Please refresh the page.',
+                            type: 'error'
+                        }]
+                    } : null);
+                    return;
+                }
+
+                console.log(`🔄 Reconnecting... (Attempt ${attemptCount + 1}/${MAX_RECONNECT_ATTEMPTS}, waiting ${nextDelay}ms)`);
+                setStatus('RECONNECTING');
+                
+                reconnectTimeoutRef.current = setTimeout(() => connect(), nextDelay);
+            };
+            
+            ws.onerror = (event) => {
+                console.error('⚠️ WebSocket error:', event);
                 setStatus('ERROR');
-                // Browser might close the socket after error, onclose will trigger reconnect
             };
 
             ws.onmessage = (event) => {
+                lastMessageTimeRef.current = Date.now(); // Réinitialiser le timeout
                 try {
                     const data = JSON.parse(event.data);
                     
-                    console.log("📥 WS Message:", data); // Ajout d'un log pour voir la structure exacte
+                    console.log("📥 WS Message:", data); // Log pour voir la structure exacte
+
+                    // Ignorer les pings/pongs automatiques
+                    if (data.type === 'ping' || data.type === 'pong') {
+                        if (ws && ws.readyState === WebSocket.OPEN && data.type === 'ping') {
+                            ws.send(JSON.stringify({ type: 'pong', timestamp: Date.now() }));
+                        }
+                        console.log('💓 Heartbeat OK');
+                        return;
+                    }
 
                     // Gestion du message "hello" ou "GAME_STATE"
                     if (data.type === 'hello' || data.event === 'hello' || data.message === 'hello') {
@@ -395,7 +476,17 @@ export const useGameWebSocket = () => {
         } catch (err) {
             console.error('WebSocket connection failed:', err);
             setStatus('ERROR');
-            reconnectTimeoutRef.current = setTimeout(() => connect(), 3000);
+            
+            // Tenter de reconnecter avec backoff exponentiel
+            const { attemptCount, nextDelay } = reconnectStateRef.current;
+            if (attemptCount < MAX_RECONNECT_ATTEMPTS) {
+                reconnectTimeoutRef.current = setTimeout(() => connect(), nextDelay);
+                reconnectStateRef.current.attemptCount++;
+                reconnectStateRef.current.nextDelay = Math.min(
+                    reconnectStateRef.current.nextDelay * 2,
+                    MAX_BACKOFF_DELAY
+                );
+            }
         }
     }, []);
 
@@ -466,8 +557,15 @@ export const useGameWebSocket = () => {
     useEffect(() => {
         connect();
         return () => {
+            // Nettoyer tous les timers
             if (reconnectTimeoutRef.current) {
                 clearTimeout(reconnectTimeoutRef.current);
+            }
+            if (heartbeatIntervalRef.current) {
+                clearInterval(heartbeatIntervalRef.current);
+            }
+            if (timeoutIntervalRef.current) {
+                clearInterval(timeoutIntervalRef.current);
             }
             if (wsRef.current) {
                 // Prevent onclose from trying to reconnect when unmounting
