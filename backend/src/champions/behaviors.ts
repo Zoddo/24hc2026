@@ -13,7 +13,8 @@ import {
     predictAim, 
     normalize,
     isCollisionImminent,
-    getEvasionDirectionAroundAsteroid
+    getEvasionDirectionAroundAsteroid,
+    generateAlternativeDirections
 } from './utils.ts';
 
 export class Behaviors {
@@ -45,8 +46,8 @@ export class Behaviors {
             return ['PATROLLING', patrolAngle];
         }
 
-        // Patrouille circulaire lente + évitement astéroïdes PRÉDICTIF
-        patrolAngle += 0.05;
+        // Patrouille circulaire avec plus de variation - augmenter l'angle rapidement
+        patrolAngle += 0.25;  // Augmenté de 0.05 à 0.25 pour changer la trajectoire chaque move
         let px = Math.cos(patrolAngle) * CONFIG.PATROL_STEP;
         let py = Math.sin(patrolAngle) * CONFIG.PATROL_STEP;
         let pz = 0;  // 3D: Position en Z
@@ -84,11 +85,19 @@ export class Behaviors {
 
         // Utiliser move() qui a la sécurité integrale via hypervoxelsLine
         if (!this.vessel.move([px, py, pz])) {
-            // Path blocked by asteroid/mine, try perpendicular escape
-            log(`[IronFortress] 📍 PATROL: Direct path blocked, trying escape route`);
-            if (px !== 0 || py !== 0 || pz !== 0) {
-                const perpendicular: Position = [-py, px, -pz];
-                this.vessel.move(perpendicular);
+            // Path blocked by asteroid/mine, try alternative routes
+            log(`[IronFortress] 📍 PATROL: Direct path blocked, trying alternatives...`);
+            const alternatives = generateAlternativeDirections([px, py, pz], CONFIG.PATROL_STEP);
+            let moved = false;
+            for (const alt of alternatives) {
+                if (this.vessel.move(alt)) {
+                    log(`[IronFortress] ✅ PATROL: Alternative route succeeded [${alt[0].toFixed(0)}, ${alt[1].toFixed(0)}, ${alt[2].toFixed(0)}]`);
+                    moved = true;
+                    break;
+                }
+            }
+            if (!moved) {
+                log(`[IronFortress] ⚠️  PATROL: All escape routes blocked, holding position`);
             }
         }
         return ['PATROLLING', patrolAngle];
@@ -196,11 +205,27 @@ export class Behaviors {
             }
             
             // move() gère la sécurité collision automatiquement via hypervoxelsLine
-            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5, approach[2] * 0.5];
+            // Ajouter une variation aléatoire (wobble ±10%) pour ne pas être prévisible
+            const wobble = 0.1;
+            const moveDir: Position = [
+                approach[0] * 0.5 * (1 + (Math.random() - 0.5) * wobble),
+                approach[1] * 0.5 * (1 + (Math.random() - 0.5) * wobble),
+                approach[2] * 0.5 * (1 + (Math.random() - 0.5) * wobble)
+            ];
             if (!this.vessel.move(moveDir)) {
-                log(`[IronFortress] 📋 HUNT: Approach blocked - trying alternate route`);
-                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3, approach[2] * 0.3];
-                this.vessel.move(alternate);
+                log(`[IronFortress] 📋 HUNT: Approach blocked - trying alternative routes`);
+                const alternatives = generateAlternativeDirections(moveDir, 12);
+                let moved = false;
+                for (const alt of alternatives) {
+                    if (this.vessel.move(alt)) {
+                        log(`[IronFortress] ✅ HUNT: Alternative succeeded`);
+                        moved = true;
+                        break;
+                    }
+                }
+                if (!moved) {
+                    log(`[IronFortress] ⚠️  HUNT: All movement routes blocked`);
+                }
             }
         }
         // Sinon attendre (économie passive)
@@ -248,10 +273,27 @@ export class Behaviors {
         }
 
         // move() gère la collision automatiquement
-        if (!this.vessel.move(finalRetreat)) {
-            log(`[IronFortress] 📍 KITE: Retreat blocked - perpendicular evasion`);
-            const perpendicular: Position = [-finalRetreat[1], finalRetreat[0], -finalRetreat[2]];
-            this.vessel.move(perpendicular);
+        // Ajouter une variation aléatoire (wobble ±10%) à la retraite aussi
+        const wobbleKite = 0.1;
+        const finalRetreatWithWobble: Position = [
+            finalRetreat[0] * (1 + (Math.random() - 0.5) * wobbleKite),
+            finalRetreat[1] * (1 + (Math.random() - 0.5) * wobbleKite),
+            finalRetreat[2] * (1 + (Math.random() - 0.5) * wobbleKite)
+        ];
+        if (!this.vessel.move(finalRetreatWithWobble)) {
+            log(`[IronFortress] 📍 KITE: Retreat blocked - trying alternatives`);
+            const alternatives = generateAlternativeDirections(finalRetreat, CONFIG.COMBAT_MOVE_FORCE);
+            let moved = false;
+            for (const alt of alternatives) {
+                if (this.vessel.move(alt)) {
+                    log(`[IronFortress] ✅ KITE: Alternative escape succeeded`);
+                    moved = true;
+                    break;
+                }
+            }
+            if (!moved) {
+                log(`[IronFortress] ⚠️  KITE: Trapped by asteroids`);
+            }
         }
 
         // Tirer SEULEMENT si très proche et assez d'énergie
@@ -317,11 +359,27 @@ export class Behaviors {
             }
             
             // move() gère la sécurité automatiquement
-            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5, approach[2] * 0.5];
+            // Ajouter une variation aléatoire (wobble ±10%) pour ne pas être prévisible
+            const wobble2 = 0.1;
+            const moveDir: Position = [
+                approach[0] * 0.5 * (1 + (Math.random() - 0.5) * wobble2),
+                approach[1] * 0.5 * (1 + (Math.random() - 0.5) * wobble2),
+                approach[2] * 0.5 * (1 + (Math.random() - 0.5) * wobble2)
+            ];
             if (!this.vessel.move(moveDir)) {
-                log(`[IronFortress] 📍 RESOURCE: Path blocked - alternate route`);
-                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3, approach[2] * 0.3];
-                this.vessel.move(alternate);
+                log(`[IronFortress] 📍 RESOURCE: Path blocked - trying alternatives`);
+                const alternatives = generateAlternativeDirections(moveDir, 10);
+                let moved = false;
+                for (const alt of alternatives) {
+                    if (this.vessel.move(alt)) {
+                        log(`[IronFortress] ✅ RESOURCE: Alternative route succeeded`);
+                        moved = true;
+                        break;
+                    }
+                }
+                if (!moved) {
+                    log(`[IronFortress] ⚠️  RESOURCE: No path to resource available`);
+                }
             }
         }
 

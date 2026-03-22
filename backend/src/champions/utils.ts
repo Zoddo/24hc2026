@@ -168,3 +168,48 @@ export function getEvasionDirectionAroundAsteroid(
         zEvasion,
     ];
 }
+
+/**
+ * Génère plusieurs directions alternatives différentes
+ * Utile quand la direction principale est bloquée
+ */
+export function generateAlternativeDirections(
+    primaryDirection: Position,
+    force: number = 10
+): Position[] {
+    const alternatives: Position[] = [];
+    
+    // Alternative 1 : Perpendiculaire (rotation 90°)
+    alternatives.push([primaryDirection[1], -primaryDirection[0], -primaryDirection[2]]);
+    
+    // Alternative 2 : Perpendiculaire inverse (rotation -90°)
+    alternatives.push([-primaryDirection[1], primaryDirection[0], primaryDirection[2]]);
+    
+    // Alternative 3 : Direction opposée (180°)
+    alternatives.push([-primaryDirection[0], -primaryDirection[1], -primaryDirection[2]]);
+    
+    // Alternative 4 : Rotation 45° + variation Z
+    const angle = Math.PI / 4;
+    const cos45 = Math.cos(angle);
+    const sin45 = Math.sin(angle);
+    alternatives.push([
+        primaryDirection[0] * cos45 - primaryDirection[1] * sin45,
+        primaryDirection[0] * sin45 + primaryDirection[1] * cos45,
+        -primaryDirection[2] * 0.5
+    ]);
+    
+    // Alternative 5 : Pure Z escape si planéisé verticalement
+    alternatives.push([primaryDirection[0] * 0.3, primaryDirection[1] * 0.3, -primaryDirection[2] * force]);
+    
+    // Normaliser et appliquer la force
+    return alternatives.map(dir => {
+        const len = dist(dir);
+        if (len === 0) return [force * 0.5, 0, 0];
+        return [
+            (dir[0] / len) * force,
+            (dir[1] / len) * force,
+            (dir[2] / len) * force
+        ];
+    });
+}
+
