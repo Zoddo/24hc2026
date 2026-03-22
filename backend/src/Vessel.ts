@@ -218,7 +218,7 @@ export default class Vessel {
 
     public move(direction: Position) {
         if (!this.inBattle) return false;
-        for (const pos of hypervoxelsLine([0, 0], direction)) {
+        for (const pos of hypervoxelsLine([0, 0, 0], direction)) {
             console.log(pos);
             const objects = this.radar.filter(o => o.position.join() === pos.join());
             log(`Move blocked by ${objects.map(o => o.what).join(', ')} at position [${pos.join(', ')}]`);

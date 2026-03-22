@@ -56,7 +56,7 @@ if (state.vessels.length === 0) {
     // Déterminer les stats du vaisseau selon le champion activé
     let vesselStats = [7, 6, 4, 7]; // Stats par défaut
     if (process.env.CHAMPION_AI === 'ironfortress' && IronFortress) {
-        vesselStats = [9, 5, 3, 8]; // Stats d'IronFortress
+        vesselStats = [9, 5, 3, 1]; // Stats d'IronFortress
         log('Using IronFortress stats: [9, 5, 3, 8]');
     }
 

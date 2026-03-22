@@ -61,6 +61,7 @@ export class RadarScan {
             existing.pos = [
                 existing.pos[0] - msg.movement[0],
                 existing.pos[1] - msg.movement[1],
+                existing.pos[2] - msg.movement[2],
             ];
             existing.time = now;
             existing.movement = msg.movement;

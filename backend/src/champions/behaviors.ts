@@ -49,12 +49,13 @@ export class Behaviors {
         patrolAngle += 0.05;
         let px = Math.cos(patrolAngle) * CONFIG.PATROL_STEP;
         let py = Math.sin(patrolAngle) * CONFIG.PATROL_STEP;
-        const moveDirection: Position = [px, py];
+        let pz = 0;  // 3D: Position en Z
+        const moveDirection: Position = [px, py, pz];
 
         // ⚠️ PRÉDICTION DE COLLISION : Est-ce que ma trajectoire croise un astéroïde ?
         // RENFORCÉ: Vérification stricte avec marge de sécurité multiple
         if (asteroids.length > 0) {
-            const vesselPos: Position = [0, 0];
+            const vesselPos: Position = [0, 0, 0];
             let asteroidBlocking = false;
             
             for (const asteroid of asteroids) {
@@ -63,8 +64,9 @@ export class Behaviors {
                     const evasion = getEvasionDirectionAroundAsteroid(vesselPos, moveDirection, asteroid.pos, CONFIG.PATROL_STEP);
                     px = evasion[0];
                     py = evasion[1];
+                    pz = evasion[2];
                     asteroidBlocking = true;
-                    log(`[IronFortress] ⚠️ PATROL: Asteroid collision predicted! Evading [${asteroid.pos[0]}, ${asteroid.pos[1]}]`);
+                    log(`[IronFortress] ⚠️ PATROL: Asteroid collision predicted! Evading [${asteroid.pos[0]}, ${asteroid.pos[1]}, ${asteroid.pos[2]}]`);
                     break;
                 }
                 // Deuxième vérification: distance directe (très aggressive)
@@ -72,19 +74,20 @@ export class Behaviors {
                     const evasion = getEvasionDirectionAroundAsteroid(vesselPos, moveDirection, asteroid.pos, CONFIG.PATROL_STEP);
                     px = evasion[0];
                     py = evasion[1];
+                    pz = evasion[2];
                     asteroidBlocking = true;
-                    log(`[IronFortress] ⚠️ PATROL: Asteroid too close (${dist(asteroid.pos).toFixed(0)}u)! Evading [${asteroid.pos[0]}, ${asteroid.pos[1]}]`);
+                    log(`[IronFortress] ⚠️ PATROL: Asteroid too close (${dist(asteroid.pos).toFixed(0)}u)! Evading [${asteroid.pos[0]}, ${asteroid.pos[1]}, ${asteroid.pos[2]}]`);
                     break;
                 }
             }
         }
 
         // Utiliser move() qui a la sécurité integrale via hypervoxelsLine
-        if (!this.vessel.move([px, py])) {
+        if (!this.vessel.move([px, py, pz])) {
             // Path blocked by asteroid/mine, try perpendicular escape
             log(`[IronFortress] 📍 PATROL: Direct path blocked, trying escape route`);
-            if (px !== 0 || py !== 0) {
-                const perpendicular: Position = [-py, px];
+            if (px !== 0 || py !== 0 || pz !== 0) {
+                const perpendicular: Position = [-py, px, -pz];
                 this.vessel.move(perpendicular);
             }
         }
@@ -126,7 +129,7 @@ export class Behaviors {
             const retreat = moveAwayFromDir(enemyDir, CONFIG.COMBAT_MOVE_FORCE);
             if (!this.vessel.move(retreat)) {
                 log(`[IronFortress] 💨 HUNT: Retreat path blocked by asteroid, trying perpendicular`);
-                const perpendicular: Position = [-retreat[1], retreat[0]];
+                const perpendicular: Position = [-retreat[1], retreat[0], -retreat[2]];
                 this.vessel.move(perpendicular);
             }
             return 'HUNTING';
@@ -169,7 +172,7 @@ export class Behaviors {
             let approach = approachWithAngle(enemyDir, enemyDist);
             
             // ⚠️ ÉVITEMENT MULTI-COUCHE DES ASTÉROÏDES
-            const vesselPos: Position = [0, 0];
+            const vesselPos: Position = [0, 0, 0];
             let safeToApproach = true;
             
             for (const asteroid of asteroids) {
@@ -193,10 +196,10 @@ export class Behaviors {
             }
             
             // move() gère la sécurité collision automatiquement via hypervoxelsLine
-            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5];
+            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5, approach[2] * 0.5];
             if (!this.vessel.move(moveDir)) {
-                log(`[IronFortress] 📍 HUNT: Approach blocked - trying alternate route`);
-                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3];
+                log(`[IronFortress] 📋 HUNT: Approach blocked - trying alternate route`);
+                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3, approach[2] * 0.3];
                 this.vessel.move(alternate);
             }
         }
@@ -222,7 +225,7 @@ export class Behaviors {
 
         // 🔋 Reculer en priorité - avec évitement RENFORCÉ des astéroïdes
         const retreat = moveAwayFromDir(enemyDir, CONFIG.COMBAT_MOVE_FORCE);
-        const vesselPos: Position = [0, 0];
+        const vesselPos: Position = [0, 0, 0];
 
         // ⚠️ ÉVITEMENT MULTI-COUCHE PENDANT LA RETRAITE
         let finalRetreat = retreat;
@@ -247,7 +250,7 @@ export class Behaviors {
         // move() gère la collision automatiquement
         if (!this.vessel.move(finalRetreat)) {
             log(`[IronFortress] 📍 KITE: Retreat blocked - perpendicular evasion`);
-            const perpendicular: Position = [-finalRetreat[1], finalRetreat[0]];
+            const perpendicular: Position = [-finalRetreat[1], finalRetreat[0], -finalRetreat[2]];
             this.vessel.move(perpendicular);
         }
 
@@ -294,7 +297,7 @@ export class Behaviors {
             let approach = approachWithAngle(closestResource.pos, resourceDist);
             
             // ⚠️ ÉVITEMENT MULTI-COUCHE VERS LES RESSOURCES (très strict: don't die for resources!)
-            const vesselPos: Position = [0, 0];
+            const vesselPos: Position = [0, 0, 0];
             for (const asteroid of asteroids) {
                 const astDist = dist(asteroid.pos);
                 
@@ -314,10 +317,10 @@ export class Behaviors {
             }
             
             // move() gère la sécurité automatiquement
-            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5];
+            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5, approach[2] * 0.5];
             if (!this.vessel.move(moveDir)) {
                 log(`[IronFortress] 📍 RESOURCE: Path blocked - alternate route`);
-                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3];
+                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3, approach[2] * 0.3];
                 this.vessel.move(alternate);
             }
         }
@@ -341,14 +344,13 @@ export class Behaviors {
         const enemyDir = closestEnemy.pos;
 
         // Évitement d'astéroïde en dernier recours
-        // move() a la sécurité integrale, donc pas besoin de prédiction manuelle
         if (asteroids.length > 0 && asteroids[0]) {
             const asteroidDist = dist(asteroids[0].pos);
             if (asteroidDist < 25) {
                 const retreat = moveAwayFromDir(asteroids[0].pos, CONFIG.COMBAT_MOVE_FORCE + 5);
                 if (!this.vessel.move(retreat)) {
                     log(`[IronFortress] ⚠️ LAST STAND: Emergency evasion`);
-                    const perpendicular: Position = [-retreat[1], retreat[0]];
+                    const perpendicular: Position = [-retreat[1], retreat[0], -retreat[2]];
                     this.vessel.move(perpendicular);
                 }
                 return 'LAST_STAND';
