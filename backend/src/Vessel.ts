@@ -209,7 +209,13 @@ export default class Vessel {
             if (!this.consumeEnergy(energy)) return false;
         }
 
-        this.ws.send(JSON.stringify(command));
+        // 🔒 SÉCURITÉ: Arrondir toutes les positions en entiers (serveur attend des entiers)
+        const finalCommand = { ...command };
+        if (finalCommand.direction && Array.isArray(finalCommand.direction)) {
+            finalCommand.direction = finalCommand.direction.map(v => Math.round(v));
+        }
+
+        this.ws.send(JSON.stringify(finalCommand));
         return true;
     }
 
@@ -218,8 +224,8 @@ export default class Vessel {
         for (const pos of hypervoxelsLine([0, 0], direction)) {
             console.log(pos);
             const objects = this.radar.filter(o => o.position.join() === pos.join());
+            log(`Move blocked by ${objects.map(o => o.what).join(', ')} at position [${pos.join(', ')}]`);
             if (objects.find(o => ['asteroid', 'mine'].includes(o.what))) {
-                log(`Move blocked by ${objects.map(o => o.what).join(', ')} at position [${pos.join(', ')}]`);
                 return false;
             }
         }

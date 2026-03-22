@@ -87,9 +87,10 @@ export default class IronFortress {
         if (now - this.lastScanTime > CONFIG.SCAN_INTERVAL) {
             // Scanner dès qu'on peut, même avec peu d'énergie
             if (this.vessel.energy >= CONFIG.ENERGY_FOR_SCAN) {
-                this.vessel.send({ type: 'scan_radar' });
-                this.lastScanTime = now;
-                log(`[IronFortress] SCAN (energy: ${this.vessel.energy})`);
+                if (this.vessel.scanRadar()) {
+                    this.lastScanTime = now;
+                    log(`[IronFortress] 📡 SCAN radar (energy: ${this.vessel.energy})`);
+                }
             }
             // Si énergie vraiment basse, attendre et ne pas bouger
             else {
@@ -104,13 +105,16 @@ export default class IronFortress {
         const asteroids = this.radar.getNearbyAsteroids();
 
         // ✅ PRIORITÉ 2 : Évitement d'astéroïdes (danger de collision)
+        // NOTE: move() a une sécurité integrale via hypervoxelsLine qui empêche tout collision
         if (asteroids.length > 0 && asteroids[0]) {
             const asteroidDist = dist(asteroids[0].pos);
             // Si astéroïde très proche, s'en écarter d'urgence
             if (asteroidDist < 20) {
-                log(`[IronFortress] ⚠️  Asteroid too close! (${asteroidDist.toFixed(0)})`);
+                log(`[IronFortress] ⚠️  Asteroid too close! (${asteroidDist.toFixed(0)}u)`);
                 const retreat = this.moveAwayFromPos(asteroids[0].pos, CONFIG.COMBAT_MOVE_FORCE + 10);
-                this.vessel.send({ type: 'move', direction: retreat });
+                if (!this.vessel.move(retreat)) {
+                    log(`[IronFortress] ⚠️  Move blocked by asteroid - path unsafe!`);
+                }
                 return;
             }
         }

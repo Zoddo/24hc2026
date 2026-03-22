@@ -79,7 +79,15 @@ export class Behaviors {
             }
         }
 
-        this.vessel.send({ type: 'move', direction: [px, py] });
+        // Utiliser move() qui a la sécurité integrale via hypervoxelsLine
+        if (!this.vessel.move([px, py])) {
+            // Path blocked by asteroid/mine, try perpendicular escape
+            log(`[IronFortress] 📍 PATROL: Direct path blocked, trying escape route`);
+            if (px !== 0 || py !== 0) {
+                const perpendicular: Position = [-py, px];
+                this.vessel.move(perpendicular);
+            }
+        }
         return ['PATROLLING', patrolAngle];
     }
 
@@ -110,43 +118,49 @@ export class Behaviors {
 
         // Trop proche → reculer d'urgence
         if (enemyDist < CONFIG.DANGER_ZONE) {
+            // Poser une mine avec délai si assez d'énergie
             if (this.vessel.energy >= COST.drop_mine) {
-                this.vessel.send({ type: 'drop_mine', direction: [0, 0] } as any);
+                this.vessel.dropMine(0.5);
             }
+            // Retraite immédiate - move() prendra en charge la sécurité collision
             const retreat = moveAwayFromDir(enemyDir, CONFIG.COMBAT_MOVE_FORCE);
-            this.vessel.send({ type: 'move', direction: retreat });
+            if (!this.vessel.move(retreat)) {
+                log(`[IronFortress] 💨 HUNT: Retreat path blocked by asteroid, trying perpendicular`);
+                const perpendicular: Position = [-retreat[1], retreat[0]];
+                this.vessel.move(perpendicular);
+            }
             return 'HUNTING';
         }
 
         // 💥 STRATÉGIE D'ARMES INTELLIGENTE
         // Prioriser par efficacité énergétique et situation tactique
         
-        // 1️⃣ IEM + Torpille combo - paralyse puis frappe
+        // 1️⃣ IEM + Torpille combo (paralyse puis frappe)
         if (enemyDist <= CONFIG.IEM_MAX_RANGE && this.vessel.energy >= COST.fire_iem + COST.fire_torpedo + 5) {
-            log(`[IronFortress] 🔶 IEM COMBO → enemy (dist: ${enemyDist.toFixed(0)})`);
-                this.vessel.send({ type: 'fire_iem', direction: normalize(enemyDir, enemyDist) });
+            log(`[IronFortress] 🔶 IEM COMBO → enemy (dist: ${enemyDist.toFixed(0)}u)`);
+            this.vessel.fireIEM(normalize(enemyDir, enemyDist));
             return 'HUNTING';
         }
         
         // 2️⃣ Laser prioritaire (haute énergie disponible)
         if (enemyDist <= CONFIG.LASER_MAX_RANGE && this.vessel.energy >= CONFIG.ENERGY_COMFORTABLE + 15) {
-            log(`[IronFortress] ⚡ LASER → enemy (dist: ${enemyDist.toFixed(0)}, dmg: 20)`);
-            this.vessel.send({ type: 'fire_laser', direction: normalize(enemyDir, enemyDist) });
+            log(`[IronFortress] ⚡ LASER → enemy (dist: ${enemyDist.toFixed(0)}u, dmg: 20)`);
+            this.vessel.fireLaser(normalize(enemyDir, enemyDist));
             return 'HUNTING';
         }
         
         // 3️⃣ Torpille (optimal: faible coût)
         if (enemyDist <= CONFIG.TORPEDO_MAX_RANGE && this.vessel.energy >= COST.fire_torpedo + 3) {
-            log(`[IronFortress] 🔸 TORPEDO → enemy (dist: ${enemyDist.toFixed(0)})`);
+            log(`[IronFortress] 🔸 TORPEDO → enemy (dist: ${enemyDist.toFixed(0)}u)`);
             const aimDir = predictAim(closestEnemy);
-            this.vessel.send({ type: 'fire_torpedo', direction: aimDir });
+            this.vessel.fireTorpedo(aimDir);
             return 'HUNTING';
         }
         
-        // 4️⃣ IEM seul (palyse si énergie basse)
+        // 4️⃣ IEM seul (paralyse si énergie basse)
         if (enemyDist <= CONFIG.IEM_MAX_RANGE && this.vessel.energy >= COST.fire_iem + 2) {
-            log(`[IronFortress] 🔶 IEM FREEZE → enemy (dist: ${enemyDist.toFixed(0)})`);
-            this.vessel.send({ type: 'fire_iem', direction: normalize(enemyDir, enemyDist) });
+            log(`[IronFortress] 🔶 IEM FREEZE → enemy (dist: ${enemyDist.toFixed(0)}u)`);
+            this.vessel.fireIEM(normalize(enemyDir, enemyDist));
             return 'HUNTING';
         }
 
@@ -178,7 +192,13 @@ export class Behaviors {
                 }
             }
             
-            this.vessel.send({ type: 'move', direction: [approach[0] * 0.5, approach[1] * 0.5] });
+            // move() gère la sécurité collision automatiquement via hypervoxelsLine
+            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5];
+            if (!this.vessel.move(moveDir)) {
+                log(`[IronFortress] 📍 HUNT: Approach blocked - trying alternate route`);
+                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3];
+                this.vessel.move(alternate);
+            }
         }
         // Sinon attendre (économie passive)
 
@@ -224,12 +244,17 @@ export class Behaviors {
             }
         }
 
-        this.vessel.send({ type: 'move', direction: finalRetreat });
+        // move() gère la collision automatiquement
+        if (!this.vessel.move(finalRetreat)) {
+            log(`[IronFortress] 📍 KITE: Retreat blocked - perpendicular evasion`);
+            const perpendicular: Position = [-finalRetreat[1], finalRetreat[0]];
+            this.vessel.move(perpendicular);
+        }
 
         // Tirer SEULEMENT si très proche et assez d'énergie
         if (enemyDist < CONFIG.DANGER_ZONE + 15 && this.vessel.energy >= COST.fire_torpedo + 2) {
             const aimDir = predictAim(closestEnemy);
-            this.vessel.send({ type: 'fire_torpedo', direction: aimDir });
+            this.vessel.fireTorpedo(aimDir);
         }
 
         return 'KITING';
@@ -288,7 +313,13 @@ export class Behaviors {
                 }
             }
             
-            this.vessel.send({ type: 'move', direction: [approach[0] * 0.5, approach[1] * 0.5] });
+            // move() gère la sécurité automatiquement
+            const moveDir: Position = [approach[0] * 0.5, approach[1] * 0.5];
+            if (!this.vessel.move(moveDir)) {
+                log(`[IronFortress] 📍 RESOURCE: Path blocked - alternate route`);
+                const alternate: Position = [approach[1] * 0.3, -approach[0] * 0.3];
+                this.vessel.move(alternate);
+            }
         }
 
         return 'RESOURCE_RUN';
@@ -309,43 +340,35 @@ export class Behaviors {
         const enemyDist = dist(closestEnemy.pos);
         const enemyDir = closestEnemy.pos;
 
-        // Vérifier collision astéroïde imminente → unique priorité avant mourir
-        // ⚠️ PRÉDICTION : même en dernier recours, éviter les astéroïdes!
-        const vesselPos: Position = [0, 0];
-        for (const asteroid of asteroids) {
-            const retreat = moveAwayFromDir(asteroid.pos, CONFIG.COMBAT_MOVE_FORCE + 5);
-            if (isCollisionImminent(vesselPos, retreat, asteroid.pos, 15)) {
-                // Impossible de fuir cet astéroïde par la retraite, esquiver latéralement
-                const evasion = getEvasionDirectionAroundAsteroid(vesselPos, retreat, asteroid.pos, CONFIG.COMBAT_MOVE_FORCE + 5);
-                this.vessel.send({ type: 'move', direction: evasion });
-                log(`[IronFortress] ⚠️ LAST STAND: Evading collision with asteroid at [${asteroid.pos[0]}, ${asteroid.pos[1]}]`);
-                return 'LAST_STAND';
-            }
-        }
-
+        // Évitement d'astéroïde en dernier recours
+        // move() a la sécurité integrale, donc pas besoin de prédiction manuelle
         if (asteroids.length > 0 && asteroids[0]) {
             const asteroidDist = dist(asteroids[0].pos);
-            if (asteroidDist < 20) {
+            if (asteroidDist < 25) {
                 const retreat = moveAwayFromDir(asteroids[0].pos, CONFIG.COMBAT_MOVE_FORCE + 5);
-                this.vessel.send({ type: 'move', direction: retreat });
+                if (!this.vessel.move(retreat)) {
+                    log(`[IronFortress] ⚠️ LAST STAND: Emergency evasion`);
+                    const perpendicular: Position = [-retreat[1], retreat[0]];
+                    this.vessel.move(perpendicular);
+                }
                 return 'LAST_STAND';
             }
         }
 
         // 💥 DERNIER COMBAT: Maximiser les dégâts - stratégie d'attaque finale
-        // Priorité: Laser > Torpille > Mines
+        // Priorité: Laser > Torpille > Mines > IEM
         if (enemyDist <= CONFIG.LASER_MAX_RANGE && this.vessel.energy >= COST.fire_laser) {
             log(`[IronFortress] 🔴 LAST STAND: LASER strike! (${enemyDist.toFixed(0)}u)`);
-            this.vessel.send({ type: 'fire_laser', direction: normalize(enemyDir, enemyDist) });
+            this.vessel.fireLaser(normalize(enemyDir, enemyDist));
         } else if (enemyDist <= CONFIG.TORPEDO_MAX_RANGE && this.vessel.energy >= COST.fire_torpedo) {
             log(`[IronFortress] 🔴 LAST STAND: TORPEDO strike! (${enemyDist.toFixed(0)}u)`);
-            this.vessel.send({ type: 'fire_torpedo', direction: normalize(enemyDir, enemyDist) });
+            this.vessel.fireTorpedo(normalize(enemyDir, enemyDist));
         } else if (enemyDist < CONFIG.DANGER_ZONE && this.vessel.energy >= COST.drop_mine) {
             log(`[IronFortress] 🔴 LAST STAND: Dropping MINE!`);
-            this.vessel.send({ type: 'drop_mine', direction: [0, 0] } as any);
+            this.vessel.dropMine(0.5);
         } else if (enemyDist <= CONFIG.IEM_MAX_RANGE && this.vessel.energy >= COST.fire_iem) {
             log(`[IronFortress] 🔴 LAST STAND: IEM freeze!`);
-            this.vessel.send({ type: 'fire_iem', direction: normalize(enemyDir, enemyDist) });
+            this.vessel.fireIEM(normalize(enemyDir, enemyDist));
         }
 
         return 'LAST_STAND';
