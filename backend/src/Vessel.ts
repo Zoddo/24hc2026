@@ -87,6 +87,8 @@ export default class Vessel {
                 this.iemFrozen = false;
             }, 5_000);
         });
+        this.ws.on('win', () => this.endBattle());
+        this.ws.on('end', () => this.endBattle());
     }
 
     public get name() {
@@ -237,6 +239,13 @@ export default class Vessel {
 
     public autodestruction() {
         return this.send({ type: 'autodestruction' });
+    }
+
+    private endBattle() {
+        log(`[vessel${this.id}] Battle ended.`);
+        this.inBattle = false;
+        clearInterval(this.#energyInterval);
+        if (this.#scanInterval) clearInterval(this.#scanInterval);
     }
 
     private dead() {
