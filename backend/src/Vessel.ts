@@ -177,6 +177,7 @@ export default class Vessel {
     }
 
     public send(command: { type: keyof typeof Cost; direction?: number[]; [key: string]: any }) {
+        if (!this.inBattle) return false;
         if (Cost[command.type]) {
             let energy = Cost[command.type];
 
@@ -196,7 +197,6 @@ export default class Vessel {
     }
 
     public move(direction: Position) {
-        if (!this.inBattle) return false;
         for (const pos of hypervoxelsLine([0, 0], direction)) {
             console.log(pos);
             const objects = this.radar.filter(o => o.position.join() === pos.join());
@@ -209,27 +209,22 @@ export default class Vessel {
     }
 
     public fireTorpedo(direction: Position) {
-        if (!this.inBattle) return false;
         return this.send({ type: 'fire_torpedo', direction });
     }
 
     public dropMine(delay: number) {
-        if (!this.inBattle) return false;
         return this.send({ type: 'drop_mine', delay });
     }
 
     public fireLaser(direction: Position) {
-        if (!this.inBattle) return false;
         return this.send({ type: 'fire_laser', direction });
     }
 
     public fireIEM(direction: Position) {
-        if (!this.inBattle) return false;
         return this.send({ type: 'fire_iem', direction });
     }
 
     public scanRadar() {
-        if (!this.inBattle) return false; // Only scan radar during battle
         if (!this.send({ type: 'scan_radar' })) return false;
         this.radar_new = [];
         setTimeout(() => { this.radar = this.radar_new; }, 500);
@@ -237,12 +232,10 @@ export default class Vessel {
     }
 
     public broadcast(message: string) {
-        if (!this.inBattle) return false;
         return this.send({ type: 'broadcast', message });
     }
 
     public autodestruction() {
-        if (!this.inBattle) return false;
         return this.send({ type: 'autodestruction' });
     }
 
