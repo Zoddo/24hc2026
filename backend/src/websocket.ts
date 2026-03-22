@@ -23,8 +23,10 @@ export default class WS extends EventEmitter {
 
         ws.on('message', (raw) => {
             const msg = raw.toString();
-            log(`[${this.name}] Received message:`, msg);
             const data = JSON.parse(msg);
+            if (data.type !== 'active_scan' || data.what === 'vessel') {
+                log(`[${this.name}] Received message:`, msg);
+            }
             this.emit(data.type, data);
             this.relaytoClients(data);
         });

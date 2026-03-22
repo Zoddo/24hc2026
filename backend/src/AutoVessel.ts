@@ -38,8 +38,9 @@ const MINE_COST    = 10;
 const MOVE_RESERVE = 6;    // always keep enough to dodge
 
 // ── Timing ──
-const AI_TICK_MS      = 500;
-const SCAN_EXTRA_MS   = 2000;  // extra scan cadence during combat
+const AI_TICK_MS          = 150;   // fast tick ≈ server rate for multi-action bursts
+const AI_TICK_PATROL_MS   = 400;   // slower tick when patrolling (saves CPU)
+const SCAN_EXTRA_MS       = 2000;  // extra scan cadence during combat
 
 export default class AutoVessel extends Vessel {
     private aiState: AIState = 'IDLE';
@@ -71,17 +72,33 @@ export default class AutoVessel extends Vessel {
     // AI LIFECYCLE
     // ════════════════════════════════════════════════════
 
+    private currentTickMs = AI_TICK_MS;
+
     private bootAI() {
         this.stopAI();
         this.aiState = 'PATROL';
         this.inBattle = true;
         log(`[${this.name}/AI] Battle started → PATROL`);
-        this.aiHandle = setInterval(() => this.aiTick(), AI_TICK_MS);
+        this.scheduleNextTick();
+    }
+
+    /** Adaptive tick rate: fast in combat, slower in patrol */
+    private scheduleNextTick() {
+        const targetMs = (this.aiState === 'PATROL' || this.aiState === 'RECHARGE')
+            ? AI_TICK_PATROL_MS
+            : AI_TICK_MS;
+        if (this.currentTickMs !== targetMs) {
+            this.currentTickMs = targetMs;
+        }
+        this.aiHandle = setTimeout(() => {
+            this.aiTick();
+            if (this.aiState !== 'IDLE' && this.inBattle) this.scheduleNextTick();
+        }, this.currentTickMs);
     }
 
     private stopAI() {
         if (this.aiHandle) {
-            clearInterval(this.aiHandle);
+            clearTimeout(this.aiHandle);
             this.aiHandle = undefined;
         }
         this.aiState = 'IDLE';
@@ -178,72 +195,78 @@ export default class AutoVessel extends Vessel {
         this.safeMove([
             Math.round(Math.cos(this.angle) * r),
             Math.round(Math.sin(this.angle) * r),
-            0,
+            0, 0,
         ] as Position);
     }
 
-    /** ENGAGE — attack enemy, maneuver */
+    /** ENGAGE — attack enemy, maneuver (multi-action burst) */
     private doEngage(enem: RadarResult | null) {
         if (!enem) return;
         const d = this.manh(enem.position);
+        let acted = false;
 
-        // Enemy too close → mine + retreat
+        // Enemy too close → mine + retreat (combo: mine then flee)
         if (d < DANGER_ZONE) {
-            if (this.energy >= MINE_COST + MOVE_RESERVE) this.dropMine(2);
+            if (this.energy >= MINE_COST + MOVE_RESERVE) {
+                //this.dropMine(2);
+            }
             this.away(enem.position, 35);
             return;
         }
+
+        // ── Burst fire: try to stack multiple weapons in one tick ──
 
         // Laser — expensive but instant guaranteed damage (20 HP)
         if (this.energy >= LASER_COST + MOVE_RESERVE && d < 120) {
             log(`[${this.name}/AI] LASER d=${d}`);
             this.fireLaser(enem.position);
-            this.juke();
-            return;
+            acted = true;
         }
 
-        // Torpedo — cheap ranged projectile
+        // Torpedo — stack on top of laser, or fire alone
         if (this.energy >= TORPEDO_COST + MOVE_RESERVE) {
             log(`[${this.name}/AI] TORPEDO d=${d}`);
             this.fireTorpedo(enem.position);
-            this.juke();
-            return;
+            acted = true;
         }
 
-        // IEM — freeze enemy, follow up later
-        if (this.energy >= IEM_COST + MOVE_RESERVE && d < 200) {
+        // IEM — freeze enemy if we still have spare energy after other weapons
+        if (!acted && this.energy >= IEM_COST + MOVE_RESERVE && d < 200) {
             log(`[${this.name}/AI] IEM d=${d}`);
             this.fireIEM(enem.position);
-            return;
+            acted = true;
         }
 
-        // Can't afford weapons → close in with lateral offset
-        this.approach(enem.position);
+        // Always move after attacking (dodge) or approach if no weapons fired
+        if (acted) {
+            this.juke();
+        } else {
+            this.approach(enem.position);
+        }
     }
 
-    /** FLEE — retreat, harass, survive */
+    /** FLEE — retreat, harass, survive (multi-action: fire + flee in same tick) */
     private doFlee(enem: RadarResult | null, res: RadarResult | null) {
         if (enem) {
             const d = this.manh(enem.position);
-            // Cheap shot while retreating
+            // Cheap shot while retreating (fire THEN move — both in same tick)
             if (d < 150 && this.energy >= TORPEDO_COST + MOVE_RESERVE + 5) {
                 this.fireTorpedo(enem.position);
             }
             // Drop mine in our wake
             if (d < 60 && this.energy >= MINE_COST + MOVE_RESERVE) {
-                this.dropMine(3);
+                //this.dropMine(3);
             }
+            // Always flee after harassing
             this.away(enem.position, 45);
         } else if (res && this.energy < ENERGY_COMFORTABLE) {
-            // No enemies visible, head to resource to recover
             this.safeMove(this.clamp(res.position));
         } else {
-            // Random flee
             this.angle += 0.35;
             this.safeMove([
                 Math.round(Math.cos(this.angle) * 45),
                 Math.round(Math.sin(this.angle) * 45),
-                0,
+                0,0,
             ] as Position);
         }
     }
@@ -280,10 +303,10 @@ export default class AutoVessel extends Vessel {
         // Try absolute alternative directions (independent of failed dir)
         const step = 25;
         const alternatives: Position[] = [
-            [step, step, 0], [-step, step, 0], [step, -step, 0], [-step, -step, 0],
-            [step, 0, 0], [-step, 0, 0], [0, step, 0], [0, -step, 0],
-            [0, 0, step], [0, 0, -step],
-            [step, 0, step], [-step, 0, -step], [0, step, step], [0, -step, -step],
+            [step, step, 0, 0], [-step, step, 0, 0], [step, -step, 0, 0], [-step, -step, 0, 0],
+            [step, 0, 0, 0], [-step, 0, 0, 0], [0, step, 0, 0], [0, -step, 0, 0],
+            [0, 0, step, 0], [0, 0, -step, 0],
+            [step, 0, step, 0], [-step, 0, -step, 0], [0, step, step, 0], [0, -step, -step, 0],
         ];
         for (const alt of alternatives) {
             if (this.move(alt)) return true;
@@ -299,17 +322,20 @@ export default class AutoVessel extends Vessel {
             Math.round(-from[0] * s),
             Math.round(-from[1] * s),
             Math.round(-(from[2] || 0) * s),
+            Math.round(-(from[3] || 0) * s),
         ] as Position);
     }
 
     /** Perpendicular dodge after firing — makes us harder to hit */
     private juke() {
         this.side *= -1;
-        const amp = 18;
+        const amp = 32;
+        const z = (Math.random() > 0.5 ? 1 : -1) * Math.round(Math.random() * amp);
+        const w = (Math.random() > 0.5 ? 1 : -1) * Math.round(Math.random() * amp);
         this.safeMove([
             Math.round(Math.cos(this.angle + Math.PI / 2) * amp * this.side),
             Math.round(Math.sin(this.angle + Math.PI / 2) * amp * this.side),
-            0,
+            z, w,
         ] as Position);
     }
 
@@ -321,6 +347,8 @@ export default class AutoVessel extends Vessel {
             Math.round(target[0] * 0.7 + (target[1] || 0) * off * this.side),
             Math.round((target[1] || 0) * 0.7 - target[0] * off * this.side),
             Math.round((target[2] || 0) * 0.7),
+            Math.round((target[3] || 0) * 0.7),
+
         ] as Position));
     }
 
@@ -334,6 +362,8 @@ export default class AutoVessel extends Vessel {
             Math.round(dir[0] * sc),
             Math.round(dir[1] * sc),
             Math.round((dir[2] || 0) * sc),
+            Math.round((dir[3] || 0) * sc),
+
         ];
     }
 
@@ -342,7 +372,7 @@ export default class AutoVessel extends Vessel {
     // ════════════════════════════════════════════════════
 
     private manh(p: Position): number {
-        return Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2] || 0);
+        return Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2] || 0) + Math.abs(p[3] || 0);
     }
 
     private nearest(items: RadarResult[]): RadarResult | null {
@@ -353,7 +383,7 @@ export default class AutoVessel extends Vessel {
     }
 
     public override shutdown() {
-        if (this.aiHandle) clearInterval(this.aiHandle);
+        if (this.aiHandle) clearTimeout(this.aiHandle);
         super.shutdown();
     }
 }

@@ -3,7 +3,7 @@ import WS from './websocket.ts';
 import log from './utils/log.ts';
 import { hypervoxelsLine } from './utils/vector.ts';
 
-export type Position = [number, number, number];
+export type Position = [number, number, number, number];
 
 export type RadarResult = {
     what: string;
@@ -189,8 +189,8 @@ export default class Vessel {
             if (command.type === 'move' && command.direction) {
                 const dlen = command.direction.reduce((acc, val) => acc + Math.abs(val), 0);
                 const dmax = Move_Lut[this.stats[2]]!;
+                if (dlen > dmax) return false;
                 energy = Math.min(dlen/dmax * Cost['move'], Cost['move']);
-
             }
 
             if (!this.consumeEnergy(energy)) return false;
@@ -207,23 +207,31 @@ export default class Vessel {
         const hazards = this.radar.filter(o => ['asteroid', 'mine'].includes(o.what));
 
         // Check 1: exact path via hypervoxels
-        for (const pos of hypervoxelsLine([0, 0, 0], direction)) {
+        for (const pos of hypervoxelsLine([0, 0, 0, 0], direction)) {
             if (hazards.some(h => h.position.join() === pos.join())) {
-                log(`[vessel${this.id}] Move blocked by obstacle on path at [${pos.join(', ')}]`);
+                // log(`[vessel${this.id}] Move blocked by obstacle on path at [${pos.join(', ')}]`);
                 return false;
             }
         }
 
-        // Check 2: proximity — block if heading toward any obstacle within ~5 cells
-        const dirLenSq = direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2;
+        // Check 2: proximity — block if movement path passes within 2 cells of a hazard
+        const dirLenSq = direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2 + direction[3] ** 2;
         if (dirLenSq > 0) {
             for (const h of hazards) {
                 const p = h.position;
-                const distSq = p[0] ** 2 + p[1] ** 2 + p[2] ** 2;
-                if (distSq === 0 || distSq > 25) continue; // Only check within Euclidean ≤5
-                const dot = p[0] * direction[0] + p[1] * direction[1] + p[2] * direction[2];
-                if (dot > 0) {
-                    log(`[vessel${this.id}] Move blocked: nearby ${h.what} at [${p.join(', ')}] in movement direction`);
+                // Project hazard onto the movement segment [0→direction]
+                const dot = p[0] * direction[0] + p[1] * direction[1] + p[2] * direction[2] + p[3] * direction[3];
+                if (dot <= 0) continue; // hazard is behind us
+                // Parameter of closest approach, clamped to segment [0,1]
+                const t = Math.min(dot / dirLenSq, 1);
+                // Vector from hazard to closest point on segment
+                const cx = p[0] - t * direction[0];
+                const cy = p[1] - t * direction[1];
+                const cz = p[2] - t * direction[2];
+                const cw = p[3] - t * direction[3];
+                const closestDistSq = cx * cx + cy * cy + cz * cz + cw * cw;
+                if (closestDistSq < 4) { // path passes within 2 cells of hazard
+                    // log(`[vessel${this.id}] Move blocked: path passes near ${h.what} at [${p.join(', ')}] (dist=${Math.sqrt(closestDistSq).toFixed(1)})`);
                     return false;
                 }
             }
