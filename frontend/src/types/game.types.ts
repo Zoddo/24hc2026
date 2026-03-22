@@ -1,4 +1,5 @@
 export type Position = [number, number];
+export type Position3D = [number, number, number]; // [x, y, z]
 
 export type VesselType = 'SCOUT' | 'FIGHTER' | 'CRUISER' | string;
 
@@ -6,10 +7,12 @@ export interface ScannedObject {
     id: string;
     scannedBy: string; // Nom du vaisseau qui a fait le scan
     what: 'vessel' | 'asteroid' | 'mine' | 'torpedo' | 'resource' | 'explosion' | 'iem' | 'missile' | 'laser' | string;
-    position: Position; // [dx, dy] relatif au vaisseau
+    position: Position; // [dx, dy] relatif au vaisseau (rétrocompat 2D)
+    position3D: Position3D; // [dx, dy, dz] relatif au vaisseau (3D)
     timestamp: number;  // Heure d'apparition pour gérer le fade-out
     scanInterval: number; // Temps de visibilité avant fade-out en ms
-    lastMovement?: Position; // [dx, dy] utilisé pour dessiner un vecteur de direction (flèche)
+    lastMovement?: Position; // [dx, dy] utilisé pour dessiner un vecteur de direction (flèche) - 2D
+    lastMovement3D?: Position3D; // [dx, dy, dz] vecteur 3D
 }
 
 export interface LogMessage {
@@ -27,6 +30,7 @@ export interface Vessel {
     
     // Propriétés optionnelles selon ce que le backend envoie durant la partie
     position?: Position;
+    position3D?: Position3D; // [x, y, z] en 3D
     energy?: number;
     heading?: number;
     type?: VesselType;
@@ -36,6 +40,7 @@ export interface Vessel {
         type: string;
         dx: number;
         dy: number;
+        dz?: number; // Nouvellement en 3D
         timestamp: number;
     };
     lastError?: {

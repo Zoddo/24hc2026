@@ -4,17 +4,18 @@ import { GameState } from '../../../types/game.types';
 interface Props {
     gameState: GameState | null;
     sendCommand: (cmd: unknown) => void;
-    addLocalEffect: (vesselName: string, type: string, dx: number, dy: number) => void;
-    selectedTarget?: { x: number; y: number; type: 'attack' | 'move'; vesselName?: string } | null;
+    addLocalEffect: (vesselName: string, type: string, dx: number, dy: number, dz?: number) => void;
+    selectedTarget?: { x: number; y: number; z: number; type: 'attack' | 'move'; vesselName?: string } | null;
 }
 
 export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect, selectedTarget }) => {
     const [commandStr, setCommandStr] = useState('');
     
-    // States issus de Attack_view
+    // States issus de Attack_view (3D support)
     const [attackState, setAttackState] = useState<{vessel: string, type: 'normal' | 'missile' | 'iem'} | null>(null);
     const [targetX, setTargetX] = useState('');
     const [targetY, setTargetY] = useState('');
+    const [targetZ, setTargetZ] = useState(''); // Nouvel état pour Z
     
     // Remplir automatiquement les coordonnées quand une cible est sélectionnée
     useEffect(() => {
@@ -25,19 +26,20 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                 if (vesselName) {
                     setMoveVectors(prev => ({
                         ...prev,
-                        [vesselName]: [Math.round(selectedTarget.x), Math.round(selectedTarget.y)]
+                        [vesselName]: [Math.round(selectedTarget.x), Math.round(selectedTarget.y), Math.round(selectedTarget.z)]
                     }));
                 }
             } else {
                 // Remplir les coordonnées d'attaque
                 setTargetX(String(Math.round(selectedTarget.x)));
                 setTargetY(String(Math.round(selectedTarget.y)));
+                setTargetZ(String(Math.round(selectedTarget.z)));
             }
         }
     }, [selectedTarget]);
 
-    // State issu de main
-    const [moveVectors, setMoveVectors] = useState<Record<string, [number, number]>>({});
+    // State issu de main (3D support)
+    const [moveVectors, setMoveVectors] = useState<Record<string, [number, number, number]>>({});
     
     // State pour les mines
     const [mineDelays, setMineDelays] = useState<Record<string, number>>({});
@@ -56,17 +58,17 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
         }
     };
 
-    const handleMoveChange = (vesselName: string, index: 0 | 1, value: number) => {
+    const handleMoveChange = (vesselName: string, index: 0 | 1 | 2, value: number) => {
         setMoveVectors(prev => {
-            const current = prev[vesselName] || [0, 0];
-            const newVec: [number, number] = [...current] as [number, number];
+            const current = prev[vesselName] || [0, 0, 0];
+            const newVec: [number, number, number] = [...current] as [number, number, number];
             newVec[index] = isNaN(value) ? 0 : value;
             return { ...prev, [vesselName]: newVec };
         });
     };
 
     const handleSendMove = (vesselName: string) => {
-        const vec = moveVectors[vesselName] || [0, 0];
+        const vec = moveVectors[vesselName] || [0, 0, 0];
         sendCommand({
             name: vesselName,
             data: {
@@ -146,29 +148,41 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                             {/* Actions Panel */}
                             <div className="flex flex-col gap-2 mt-2 border-t border-gray-800/50 pt-3">
                                 {/* Panneau de Déplacement (Fusion main) */}
-                                <div className="flex items-center gap-2">
-                                    <span className="text-[10px] text-gray-500 font-mono w-10">MOVE:</span>
-                                    <div className="flex gap-1">
-                                        <input 
-                                            type="number" 
-                                            value={moveVectors[v.name]?.[0] ?? 0}
-                                            onChange={e => handleMoveChange(v.name, 0, parseInt(e.target.value))}
-                                            placeholder="dx"
-                                            className="w-14 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
-                                        />
-                                        <input 
-                                            type="number" 
-                                            value={moveVectors[v.name]?.[1] ?? 0}
-                                            onChange={e => handleMoveChange(v.name, 1, parseInt(e.target.value))}
-                                            placeholder="dy"
-                                            className="w-14 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
-                                        />
+                                <div className="flex flex-col gap-2">
+                                    <span className="text-[10px] text-gray-500 font-mono">MOVE 3D:</span>
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex gap-1 flex-1">
+                                            <input 
+                                                type="number" 
+                                                value={moveVectors[v.name]?.[0] ?? 0}
+                                                onChange={e => handleMoveChange(v.name, 0, parseInt(e.target.value))}
+                                                placeholder="dx"
+                                                className="flex-1 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                                title="X axis"
+                                            />
+                                            <input 
+                                                type="number" 
+                                                value={moveVectors[v.name]?.[1] ?? 0}
+                                                onChange={e => handleMoveChange(v.name, 1, parseInt(e.target.value))}
+                                                placeholder="dy"
+                                                className="flex-1 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                                title="Y axis"
+                                            />
+                                            <input 
+                                                type="number" 
+                                                value={moveVectors[v.name]?.[2] ?? 0}
+                                                onChange={e => handleMoveChange(v.name, 2, parseInt(e.target.value))}
+                                                placeholder="dz"
+                                                className="flex-1 bg-gray-900 border border-gray-700 text-center text-xs text-white rounded p-1 outline-none focus:border-cyan-500 transition-colors" 
+                                                title="Z axis (depth)"
+                                            />
+                                        </div>
+                                        <button 
+                                            onClick={() => handleSendMove(v.name)}
+                                            className="bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest px-3 py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
+                                            GO
+                                        </button>
                                     </div>
-                                    <button 
-                                        onClick={() => handleSendMove(v.name)}
-                                        className="flex-1 bg-cyan-950/40 hover:bg-cyan-900/80 text-cyan-100 text-[10px] font-mono uppercase tracking-widest py-1.5 rounded transition-all border border-cyan-800/50 hover:border-cyan-500">
-                                        GO
-                                    </button>
                                 </div>
                                 
                                 {/* Panneau d'Attaque (Fusion Attack_view) */}
@@ -223,49 +237,58 @@ export const ActionTab: React.FC<Props> = ({ gameState, sendCommand, addLocalEff
                             {attackState?.vessel === v.name && (
                                 <div className="mt-2 p-2 bg-red-950/20 border border-red-900/50 rounded flex flex-col gap-2">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-[10px] text-red-400 font-mono uppercase">Targeting: {attackState.type}</span>
+                                        <span className="text-[10px] text-red-400 font-mono uppercase">Targeting: {attackState.type} (3D)</span>
                                         <button onClick={() => setAttackState(null)} className="text-gray-500 hover:text-white text-[10px]">✕</button>
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="grid grid-cols-3 gap-2">
                                         <input 
                                             type="number" 
-                                            placeholder={attackState.type === 'iem' ? "Dir X" : "X"} 
+                                            placeholder="X" 
                                             value={targetX}
                                             onChange={e => setTargetX(e.target.value)}
-                                            className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                            className="bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
                                         />
                                         <input 
                                             type="number" 
-                                            placeholder={attackState.type === 'iem' ? "Dir Y" : "Y"} 
+                                            placeholder="Y" 
                                             value={targetY}
                                             onChange={e => setTargetY(e.target.value)}
-                                            className="w-1/2 bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                            className="bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
+                                        />
+                                        <input 
+                                            type="number" 
+                                            placeholder="Z" 
+                                            value={targetZ}
+                                            onChange={e => setTargetZ(e.target.value)}
+                                            className="bg-black border border-red-900/50 text-white text-xs px-2 py-1 rounded" 
                                         />
                                     </div>
                                     <button 
                                         onClick={() => {
                                             const dx = parseInt(targetX || '0');
                                             const dy = parseInt(targetY || '0');
+                                            const dz = parseInt(targetZ || '0');
                                             let payload: any = { name: v.name, data: {} };
                                             
                                             switch(attackState.type) {
                                                 case 'normal':
-                                                    payload.data = { type: 'fire_laser', direction: [dx, dy] };
-                                                    addLocalEffect(v.name, 'laser', dx, dy);
+                                                    payload.data = { type: 'fire_laser', direction: [dx, dy, dz] };
+                                                    addLocalEffect(v.name, 'laser', dx, dy, dz);
                                                     break;
                                                 case 'missile':
-                                                    payload.data = { type: 'fire_torpedo', direction: [dx, dy] };
-                                                    addLocalEffect(v.name, 'missile', dx, dy);
+                                                    payload.data = { type: 'fire_torpedo', direction: [dx, dy, dz] };
+                                                    addLocalEffect(v.name, 'missile', dx, dy, dz);
                                                     break;
                                                 case 'iem':
-                                                    payload.data = { type: 'fire_iem', direction: [dx, dy] };
-                                                    addLocalEffect(v.name, 'iem', dx, dy);
+                                                    payload.data = { type: 'fire_iem', direction: [dx, dy, dz] };
+                                                    addLocalEffect(v.name, 'iem', dx, dy, dz);
                                                     break;
                                             }
                                             sendCommand(payload);
                                             setAttackState(null);
                                             setTargetX('');
                                             setTargetY('');
+                                            setTargetZ('');
                                         }}
                                         className="w-full bg-red-900/50 hover:bg-red-600/80 text-white text-[10px] font-bold tracking-widest py-1 rounded border border-red-500/50 transition-all uppercase"
                                     >

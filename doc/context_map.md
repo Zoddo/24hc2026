@@ -16,24 +16,58 @@ Ce fichier sert de point d'entrée rapide pour l'agent IA afin de savoir immédi
   - Gère sa boucle interne (ex: le regénérateur d'énergie `setInterval` et les `scan_radar` automatiques si `inBattle === true`).
   - 👉 **Action** : Si tu dois coder un comportement automatique (fuir, tirer, se déplacer), c'est dans ce fichier qu'il faut écouter les events et appeler `this.ws.send(...)` tout en amputant le coût en énergie avec `this.consumeEnergy(x)`.
 
-## 🎨 Frontend (React) - "L'Interface Visuelle et l'État Global"
+## 🎨 Frontend (React) - "L'Interface Visuelle et l'État Global en 3D"
 
-- **`frontend/src/hooks/useGameWebSocket.ts`** : **CRITIQUE pour le tracking UI**.
+### Principaux Fichiers de l'Interface 3D
+
+- **`frontend/src/hooks/useGameWebSocket.ts`** : **CRITIQUE pour le tracking UI en 3D**.
   - Point d'accumulation de tous les flux reçus. C'est le cerveau visuel.
   - Déduit l'état global (`GameState`). 
-  - Calcule la prédiction radar des vaisseaux lors des scans passifs (ajoute le vecteur `movement` à l'ancienne `position`).
-  - Capture et propage le vecteur de direction des attaques (lasers, missiles) via la propriété `vector` du payload actif vers `lastMovement`.
-  - 👉 **Action** : Si tu dois afficher une nouvelle information sur le radar ou parser une nouvelle donnée du moteur, c'est ce reducer qu'il faut modifier.
-- **`frontend/src/components/Radar/RadarView.tsx`** :
-  - Composant responsable du rendu 2D de l'espace. Il s'appuie sur `ScannedItem` pour les objets et explosions, et sur `Vessel` pour l'affichage de notre flotte.
+  - Traite les **positions 3D** : chaque `ScannedObject` contient `position3D: [x, y, z]`.
+  - Support rétrocompatible: `position: [x, y]` pour 2D, `position3D: [x, y, z]` pour 3D.
+  - Captures les vecteurs de mouvement 3D via `lastMovement3D: [dx, dy, dz]`.
+  - 👉 **Action** : Si tu dois parser une nouvelle donnée 3D du moteur, ajoute le support dans ce reducer.
+
+- **`frontend/src/components/Radar/Canvas3DView.tsx`** : **Rendu 3D isométrique**.
+  - Composant responsable du rendu 3D de l'espace sous forme de cube isométrique.
+  - S'appuie sur `ScannedObject` pour les objets et `Vessel` pour l'affichage de notre flotte.
+  - Gère le zoom avec la molette et la rotation avec clic droit.
+  - Supporte le clic pour sélectionner/attaquer en 3D.
+  - Tri en profondeur (Z-sorting) pour l'affichage correct des couches.
+
+- **`frontend/src/utils/coordinates3D.ts`** : **Utilitaires de calcul 3D**.
+  - `getToricDistance3D()` : Distance torique en 3D (considère le wrapping en X, Y et Z).
+  - `project3DToIsometric()` : Projection isométrique 3D vers 2D pour le canvas.
+  - `calculateDepth()` : Calcule la profondeur pour le tri des objets.
+
+- **`frontend/src/components/Dashboard/Dashboard.tsx`** :
+  - Layout responsif affichant **Canvas3DView** pour chaque vaisseau (grille 1-6).
+  - Gère l'état global `gameState` et les cibles sélectionnées en 3D.
+
+- **`frontend/src/components/Sidebar/Tabs/ActionTab.tsx`** :
+  - Contrôles d'action améliorés avec **support 3D**.
+  - Inputs pour déplacement 3D: [X, Y, Z]
+  - Inputs pour attaque 3D: [X, Y, Z]
+  - Buttons rapides pour directions: +X, -X, +Y, -Y, +Z, -Z
+
 - **`frontend/src/types/game.types.ts`** :
-  - Définitions TypeScript strictes. Toute modification dans les payloads reçus ou dans le state frontend doit être typée ici (`Vessel`, `ScannedObject`, types de `what`).
+  - Définitions TypeScript strictes.
+  - `Position3D = [number, number, number]` type pour coordonnées 3D.
+  - `ScannedObject` : contient `position3D` et `lastMovement3D`.
+  - `Vessel` : contient `position3D` optionnelle.
 
-## 🔧 Workflow express : Comment implémenter une nouvelle fonctionnalité ?
+## 🔧 Workflow express : Comment implémenter une nouvelle fonctionnalité 3D ?
 
-1. **Ajouter un comportement de tir autonome** : 
-   - Modifie `Vessel.ts` (Backend) pour parser le retour de `scan_radar`. S'il y a un ennemi, utiliser `this.ws.send({ type: 'shoot', ... })`.
-2. **Afficher une nouvelle arme ou effet visuel** :
-   - Modifie `game.types.ts` (Frontend) pour supporter l'arme.
-   - Modifie `useGameWebSocket.ts` (Frontend) pour associer une durée de visibilité (scanInterval).
-   - Ajuste `ScannedItem.tsx` pour l'icône/la couleur de cette arme.
+1. **Ajouter un nouvel axe Z à une action** : 
+   - Modifie `Canvas3DView.tsx` pour afficher l'axe.
+   - Modifie `ActionTab.tsx` pour ajouter les inputs Z.
+   - Modifie `useGameWebSocket.ts` pour parser le Z du payload.
+
+2. **Afficher un nouvel effet 3D** :
+   - Ajoute `what` dans `game.types.ts`.
+   - Modifie `Canvas3DView.tsx` pour la couleur/taille dans `getColorForType()`.
+   - Gère la position3D dans le hook WebSocket.
+
+3. **Modifier la projection 3D** :
+   - Ajuste `project3DToIsometric()` ou `project3DTo2D()` dans `coordinates3D.ts`.
+   - Ou modifie les paramètres dans `Canvas3DView.tsx` et redéfinit la camera.

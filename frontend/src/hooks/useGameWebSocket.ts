@@ -106,8 +106,10 @@ export const useGameWebSocket = () => {
                                     newScannedObjects[existingEnemyIndex] = {
                                         ...newScannedObjects[existingEnemyIndex],
                                         position: newPos,
+                                        position3D: [newPos[0], newPos[1], newScannedObjects[existingEnemyIndex].position3D?.[2] ?? 0] as [number, number, number],
                                         timestamp: now, // On reset le timer de disparition vu qu'on a une info fraîche
-                                        lastMovement: movement // On sauvegarde le mouvement pour la flèche
+                                        lastMovement: movement,
+                                        lastMovement3D: [movement[0], movement[1], 0] as [number, number, number]
                                     };
                                     
                                     newLogs = [...newLogs, {
@@ -142,9 +144,19 @@ export const useGameWebSocket = () => {
                                     scannedBy: data.name,
                                     what: scanData.what,
                                     position: scanData.position as [number, number],
+                                    position3D: [
+                                        scanData.position[0] as number,
+                                        scanData.position[1] as number,
+                                        scanData.position[2] ?? 0
+                                    ] as [number, number, number],
                                     timestamp: now,
                                     scanInterval: customScanInterval,
-                                    lastMovement: (scanData.vector || scanData.movement) as [number, number] | undefined
+                                    lastMovement: (scanData.vector || scanData.movement) as [number, number] | undefined,
+                                    lastMovement3D: scanData.vector3D 
+                                        ? (scanData.vector3D as [number, number, number])
+                                        : scanData.vector || scanData.movement 
+                                            ? [scanData.vector?.[0] || scanData.movement?.[0] || 0, scanData.vector?.[1] || scanData.movement?.[1] || 0, 0] as [number, number, number]
+                                            : undefined
                                 };
 
                                 // On retire l'objet s'il existait déjà pour le remplacer
@@ -395,6 +407,7 @@ export const useGameWebSocket = () => {
             if (cmd?.data?.type === 'move' && cmd?.name && Array.isArray(cmd.data.direction)) {
                 const dx = cmd.data.direction[0] || 0;
                 const dy = cmd.data.direction[1] || 0;
+                const dz = cmd.data.direction[2] || 0;
                 
                 setGameState(prev => {
                     if (!prev) return prev;
@@ -402,14 +415,16 @@ export const useGameWebSocket = () => {
                         ...prev,
                         vessels: prev.vessels.map(v => 
                             v.name === cmd.name 
-                                ? { ...v, lastAction: { type: 'move', dx, dy, timestamp: Date.now() } }
+                                ? { ...v, lastAction: { type: 'move', dx, dy, dz, timestamp: Date.now() } }
                                 : v
                         ),
-                        // On glisse artificiellement tous les objets du radar en sens inverse !
-                        // C'est ce qui donnera l'illusion que le vaisseau a avancé dans la grille
                         scannedObjects: prev.scannedObjects.map(o => 
                             o.scannedBy === cmd.name
-                                ? { ...o, position: [o.position[0] - dx, o.position[1] - dy] as [number, number] }
+                                ? { 
+                                    ...o, 
+                                    position: [o.position[0] - dx, o.position[1] - dy] as [number, number],
+                                    position3D: [o.position3D[0] - dx, o.position3D[1] - dy, o.position3D[2] - dz] as [number, number, number]
+                                  }
                                 : o
                         )
                     };
@@ -421,7 +436,7 @@ export const useGameWebSocket = () => {
         }
     }, []);
 
-    const addLocalEffect = useCallback((vesselName: string, type: string, dx: number, dy: number) => {
+    const addLocalEffect = useCallback((vesselName: string, type: string, dx: number, dy: number, dz: number = 0) => {
         setGameState(prev => {
             if (!prev) return prev;
             const now = Date.now();
@@ -435,6 +450,7 @@ export const useGameWebSocket = () => {
                 scannedBy: vesselName,
                 what: type,
                 position: [dx, dy] as [number, number],
+                position3D: [dx, dy, 0] as [number, number, number],
                 timestamp: now,
                 scanInterval: customScanInterval
             };

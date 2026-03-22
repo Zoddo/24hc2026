@@ -9,8 +9,8 @@ type TabType = 'LOGS' | 'CHAT' | 'ACTION' | null;
 interface Props {
     gameState: GameState | null;
     sendCommand: (cmd: unknown) => void;
-    addLocalEffect: (vesselName: string, type: string, dx: number, dy: number) => void;
-    selectedTarget?: { x: number; y: number; type: 'attack' | 'move'; vesselName?: string } | null;
+    addLocalEffect: (vesselName: string, type: string, dx: number, dy: number, dz?: number) => void;
+    selectedTarget?: { x: number; y: number; z: number; type: 'attack' | 'move'; vesselName?: string } | null;
 }
 
 export const Sidebar: React.FC<Props> = ({ gameState, sendCommand, addLocalEffect, selectedTarget }) => {

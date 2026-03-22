@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useGameWebSocket } from '../../hooks/useGameWebSocket';
 import { ConnectionStatus } from './ConnectionStatus';
-import { RadarView } from '../Radar/RadarView';
+import { Canvas3DView } from '../Radar/Canvas3DView';
 import { Sidebar } from '../Sidebar/Sidebar';
 
 export const Dashboard: React.FC = () => {
@@ -9,7 +9,7 @@ export const Dashboard: React.FC = () => {
     const { status, gameState, sendCommand, addLocalEffect } = useGameWebSocket();
     
     // État pour la cible sélectionnée
-    const [selectedTarget, setSelectedTarget] = useState<{ x: number; y: number; type: 'attack' | 'move'; vesselName?: string } | null>(null);
+    const [selectedTarget, setSelectedTarget] = useState<{ x: number; y: number; z: number; type: 'attack' | 'move'; vesselName?: string } | null>(null);
 
     // Détermine le format de la grille en fonction du nombre de vaisseaux (1 à 6)
     const getGridClass = (count: number) => {
@@ -53,11 +53,11 @@ export const Dashboard: React.FC = () => {
                             key={v.name}
                             className="border-2 border-cyan-700/60 rounded-lg overflow-hidden shadow-[0_0_15px_rgba(6,182,212,0.3)] backdrop-blur-sm bg-black/40 hover:border-cyan-500/80 hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-all duration-300"
                         >
-                            <RadarView 
+                            <Canvas3DView 
                                 vessel={v} 
                                 scannedObjects={filteredScannedObjects[v.name] || []} 
                                 tick={gameState.tick}
-                                onSelectTarget={(x, y, type, vesselName) => setSelectedTarget({ x, y, type, vesselName })}
+                                onSelectTarget={(x, y, z, type, vesselName) => setSelectedTarget({ x, y, z, type, vesselName })}
                             />
                         </div>
                     ))
