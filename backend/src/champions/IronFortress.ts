@@ -26,10 +26,15 @@ export default class IronFortress {
     private state: State = 'INITIALIZING';
     private tickCount: number = 0;
     private lastScanTime: number = 0;
+    private lastMoveTime: number = 0;
     private lastDamageTime: number = 0;
     private consecutiveDamage: number = 0;
     private evasionAngle: number = 0;
     private patrolAngle: number = Math.random() * Math.PI * 2;
+
+    // 🔄 Cycle SCAN → MOVE → SCAN pour éviter les conflits
+    private scanMovePhase: 'SCAN' | 'MOVE_WAIT' | 'MOVE' = 'SCAN';
+    private phaseChangeTime: number = 0;
 
     // Modules
     private radar: RadarScan;
@@ -67,7 +72,7 @@ export default class IronFortress {
     }
 
     // ══════════════════════════════════════════════════════════
-    // BOUCLE DE DÉCISION
+    // BOUCLE DE DÉCISION (Cycle strict SCAN → MOVE → SCAN)
     // ══════════════════════════════════════════════════════════
 
     private tick(): void {
@@ -79,51 +84,83 @@ export default class IronFortress {
             this.consecutiveDamage = 0;
         }
 
-        // Nettoyage des données périmées
-        this.radar.cleanup();
-
-        // ✅ PRIORITÉ 1 : SCAN (crucial pour la conscience situationnelle)
         const now = Date.now();
-        if (now - this.lastScanTime > CONFIG.SCAN_INTERVAL) {
-            // Scanner dès qu'on peut, même avec peu d'énergie
-            if (this.vessel.energy >= CONFIG.ENERGY_FOR_SCAN) {
-                if (this.vessel.scanRadar()) {
-                    this.lastScanTime = now;
-                    log(`[IronFortress] 📡 SCAN radar (energy: ${this.vessel.energy})`);
+
+        // 🔄 PHASE 1 : SCAN
+        if (this.scanMovePhase === 'SCAN') {
+            // Nettoyage des données périmées
+            this.radar.cleanup();
+
+            // Décider d'un scan basé sur l'intervalle
+            const timeSinceLastScan = now - this.lastScanTime;
+            if (timeSinceLastScan > CONFIG.SCAN_INTERVAL) {
+                if (this.vessel.energy >= CONFIG.ENERGY_FOR_SCAN) {
+                    if (this.vessel.scanRadar()) {
+                        this.lastScanTime = now;
+                        this.phaseChangeTime = now;
+                        this.scanMovePhase = 'MOVE_WAIT';  // ⏳ Attendre les résultats
+                        log(`[IronFortress] 📡 SCAN radar (energy: ${this.vessel.energy})`);
+                        return;  // Exit - attendre les données
+                    }
+                } else {
+                    // Énergie insuffisante - rester en SCAN mais ne rien faire
+                    log(`[IronFortress] ⚠️  Energy too low for scan (${this.vessel.energy})`);
+                    return;
                 }
             }
-            // Si énergie vraiment basse, attendre et ne pas bouger
-            else {
-                return;
-            }
+            // Pas encore le moment de scanner, mais pas en action non plus
+            return;
         }
 
-        // Analyse tactique
-        const enemies = this.radar.getEnemyVessels();
-        const closestEnemy = getClosestTarget(enemies);
-        const closestResource = this.radar.getClosestResource();
-        const asteroids = this.radar.getNearbyAsteroids();
+        // 🔄 PHASE 2 : ATTENDRE les résultats du SCAN (1000ms)
+        if (this.scanMovePhase === 'MOVE_WAIT') {
+            const timeSincePhaseChange = now - this.phaseChangeTime;
+            if (timeSincePhaseChange < 1000) {
+                // Ignorer every tick pendant cette attente
+                return;
+            }
+            // ✅ 1000ms écoulées - passer à la phase MOVE
+            this.scanMovePhase = 'MOVE';
+            this.phaseChangeTime = now;
+            log(`[IronFortress] ✅ Scan results received, proceeding to MOVE`);
+            // Ne pas return - continuer avec la phase MOVE immédiatement
+        }
 
-        // ✅ PRIORITÉ 2 : Évitement d'astéroïdes (danger de collision)
-        // NOTE: move() a une sécurité integrale via hypervoxelsLine qui empêche tout collision
-        if (asteroids.length > 0 && asteroids[0]) {
-            const asteroidDist = dist(asteroids[0].pos);
-            // Si astéroïde très proche, s'en écarter d'urgence
-            if (asteroidDist < 20) {
-                log(`[IronFortress] ⚠️  Asteroid too close! (${asteroidDist.toFixed(0)}u)`);
-                const retreat = this.moveAwayFromPos(asteroids[0].pos, CONFIG.COMBAT_MOVE_FORCE + 10);
-                if (!this.vessel.move(retreat)) {
-                    log(`[IronFortress] ⚠️  Move blocked by asteroid - path unsafe!`);
+        // 🔄 PHASE 3 : MOVE (exécuter les décisions basées sur les données du scan)
+        if (this.scanMovePhase === 'MOVE') {
+            // Analyse tactique (utilise les données du dernier scan)
+            const enemies = this.radar.getEnemyVessels();
+            const closestEnemy = getClosestTarget(enemies);
+            const closestResource = this.radar.getClosestResource();
+            const asteroids = this.radar.getNearbyAsteroids();
+
+            // ✅ Évitement d'astéroïdes (danger critique)
+            if (asteroids.length > 0 && asteroids[0]) {
+                const asteroidDist = dist(asteroids[0].pos);
+                if (asteroidDist < 20) {
+                    log(`[IronFortress] ⚠️  Asteroid too close! (${asteroidDist.toFixed(0)}u)`);
+                    const retreat = this.moveAwayFromPos(asteroids[0].pos, CONFIG.COMBAT_MOVE_FORCE + 10);
+                    if (!this.vessel.move(retreat)) {
+                        log(`[IronFortress] ⚠️  Move blocked by asteroid - path unsafe!`);
+                    }
+                    this.lastMoveTime = now;
+                    this.scanMovePhase = 'SCAN';  // ↻ Retour à la phase SCAN après le move
+                    this.phaseChangeTime = now;
+                    return;
                 }
-                return;
             }
+
+            // Mise à jour FSM et exécution du comportement
+            this.updateFSM(closestEnemy, closestResource);
+            this.executeState(closestEnemy, closestResource, asteroids);
+
+            // ✅ MOVE terminé - retourner à SCAN
+            this.lastMoveTime = now;
+            this.scanMovePhase = 'SCAN';
+            this.phaseChangeTime = now;
+            log(`[IronFortress] 🔄 Move complete, returning to SCAN phase`);
+            return;
         }
-
-        // ✅ PRIORITÉ 3 : Décision stratégique (FSM)
-        this.updateFSM(closestEnemy, closestResource);
-
-        // ✅ PRIORITÉ 4 : Exécution état
-        this.executeState(closestEnemy, closestResource, asteroids);
     }
 
     /**
