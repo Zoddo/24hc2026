@@ -200,14 +200,34 @@ export default class Vessel {
     }
 
     public move(direction: Position) {
-        for (const pos of hypervoxelsLine([0, 0], direction)) {
-            console.log(pos);
-            const objects = this.radar.filter(o => o.position.join() === pos.join());
-            if (objects.find(o => ['asteroid', 'mine'].includes(o.what))) {
-                log(`Move blocked by ${objects.map(o => o.what).join(', ')} at position [${pos.join(', ')}]`);
+        // Ignore zero-length moves
+        if (direction.every(d => d === 0)) return false;
+
+        const hazards = this.radar.filter(o => ['asteroid', 'mine'].includes(o.what));
+
+        // Check 1: exact path via hypervoxels
+        for (const pos of hypervoxelsLine([0, 0, 0], direction)) {
+            if (hazards.some(h => h.position.join() === pos.join())) {
+                log(`[vessel${this.id}] Move blocked by obstacle on path at [${pos.join(', ')}]`);
                 return false;
             }
         }
+
+        // Check 2: proximity — block if heading toward any obstacle within ~5 cells
+        const dirLenSq = direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2;
+        if (dirLenSq > 0) {
+            for (const h of hazards) {
+                const p = h.position;
+                const distSq = p[0] ** 2 + p[1] ** 2 + p[2] ** 2;
+                if (distSq === 0 || distSq > 25) continue; // Only check within Euclidean ≤5
+                const dot = p[0] * direction[0] + p[1] * direction[1] + p[2] * direction[2];
+                if (dot > 0) {
+                    log(`[vessel${this.id}] Move blocked: nearby ${h.what} at [${p.join(', ')}] in movement direction`);
+                    return false;
+                }
+            }
+        }
+
         return this.send({ type: 'move', direction });
     }
 
